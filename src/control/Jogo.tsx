@@ -101,9 +101,6 @@ function Relogio({ e, agora, acao }: { e: Estado; agora: number; acao: (a: Acao)
           />
         )}
       </div>
-      <div className="grid grid-cols-4 gap-1">
-        {[-10_000, -1000, 1000, 10_000].map((d) => <button key={d} type="button" className="btn" onClick={() => acao({ t: 'relogioAjustar', ms: d })}>{d > 0 ? '+' : '−'}{Math.abs(d) / 1000}s</button>)}
-      </div>
       <div className="flex items-center gap-2">
         <span className="rotulo">Dois cliques no relógio para editar o tempo</span>
         <label className="ml-auto flex items-center gap-1.5 text-xs font-bold" title="Mostrar o relógio no placar da transmissão"><input type="checkbox" checked={r.mostrar} onChange={(ev) => acao({ t: 'definir', parte: 'relogioCfg', valor: { mostrar: ev.target.checked } })} /> Mostrar</label>
