@@ -23,7 +23,7 @@ function TimeCard({ e, lado, acao, atalhos }: { e: Estado; lado: Lado; acao: (a:
         {t.logo ? <img src={t.logo} alt="" className="w-8 h-8 rounded-full object-cover" /> : <span className="w-8 h-8 rounded-full" style={{ background: t.cor }} />}
         <div className="min-w-0 flex-1">
           <p className="font-black truncate">{t.nome}</p>
-          <p className="rotulo">{lado === 'casa' ? 'Casa' : 'Visitante'} · teclas {atalhos}</p>
+          <p className="rotulo">{lado === 'casa' ? 'Casa' : 'Visitante'}<span className="hidden sm:inline"> · teclas {atalhos}</span></p>
         </div>
         <span className="text-5xl font-black tabular-nums">{t.pontos}</span>
       </div>
@@ -51,10 +51,10 @@ function Relogio({ e, agora, acao }: { e: Estado; agora: number; acao: (a: Acao)
   }
   return (
     <div className="card space-y-2">
-      <div className="flex items-center gap-3">
-        <span className={`text-5xl font-black tabular-nums ${r.rodando ? 'text-green-400' : ''}`} style={{ fontFamily: "'Orbitron', monospace" }}>{formatarRelogio(ms)}</span>
-        <button type="button" className={`btn ${r.rodando ? '' : 'btn-primary'} flex-1 text-lg py-3`} onClick={() => acao({ t: 'relogio', rodar: !r.rodando })} disabled={!r.rodando && ms <= 0}>
-          {r.rodando ? '⏸ Pausar' : '▶ Iniciar'} <span className="text-[11px] font-normal opacity-70">(espaço)</span>
+      <div className="flex items-center gap-3 flex-wrap">
+        <span className={`text-4xl sm:text-5xl font-black tabular-nums ${r.rodando ? 'text-green-400' : ''}`} style={{ fontFamily: "'Orbitron', monospace" }}>{formatarRelogio(ms)}</span>
+        <button type="button" className={`btn ${r.rodando ? '' : 'btn-primary'} flex-1 min-w-[130px] text-lg py-3`} onClick={() => acao({ t: 'relogio', rodar: !r.rodando })} disabled={!r.rodando && ms <= 0}>
+          {r.rodando ? '⏸ Pausar' : '▶ Iniciar'} <span className="hidden sm:inline text-[11px] font-normal opacity-70">(espaço)</span>
         </button>
       </div>
       <div className="flex flex-wrap gap-1">
@@ -107,7 +107,7 @@ export default function Jogo({ e, agora, acao, podeDesfazer }: { e: Estado; agor
         <button type="button" className="btn btn-primary" onClick={() => acao({ t: 'proximoPeriodo' })} title="Zera faltas e tempos e volta o relógio para o tempo do período">Próximo período</button>
       </div>
       <div className="flex gap-2">
-        <button type="button" className="btn flex-1" onClick={() => acao({ t: 'desfazer' })} disabled={!podeDesfazer}>↶ Desfazer (⌘Z)</button>
+        <button type="button" className="btn flex-1" onClick={() => acao({ t: 'desfazer' })} disabled={!podeDesfazer}>↶ Desfazer<span className="hidden sm:inline"> (⌘Z)</span></button>
         {confirmarZerar ? (
           <>
             <button type="button" className="btn flex-1" style={{ borderColor: '#ef4444', color: '#fca5a5' }} onClick={() => { acao({ t: 'zerarJogo' }); setConfirmarZerar(false) }}>Zerar mesmo</button>
