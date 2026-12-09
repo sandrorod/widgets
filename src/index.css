@@ -1,0 +1,99 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+/* Fontes que podem ser escolhidas para o placar público (Configurações > Editar placar > Placar) */
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Bebas+Neue&family=Teko:wght@600;700&family=Orbitron:wght@700;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Fonte estilo display digital de 14 segmentos — usada nos números do placar
+   (tela "ao vivo" e Placar Público). */
+@font-face {
+  font-family: 'DSEG14-Classic';
+  src: url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG14-Classic/DSEG14Classic-Bold.woff2') format('woff2'),
+       url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG14-Classic/DSEG14Classic-Bold.woff') format('woff');
+  font-weight: bold;
+  font-style: normal;
+}
+.font-score-digits {
+  font-family: 'DSEG14-Classic', monospace;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  /* Reforço visual do negrito — a fonte DSEG14 tem só um peso (bold), mas o
+     scaleX aplicado no placar pode deixar os traços com aparência mais fina;
+     o text-shadow duplica levemente o traço nas bordas para engrossar de
+     forma consistente entre as duas telas (Placar Público e Ao Vivo). */
+  text-shadow: 0.02em 0 currentColor, -0.02em 0 currentColor, 0 0.02em currentColor, 0 -0.02em currentColor;
+}
+/* scaleX no próprio elemento distorceria caixas com borda/padding (botões,
+   inputs) — isola o esticamento num wrapper interno via ::before/conteúdo
+   não é viável para texto dinâmico, então aplicamos num span interno dedicado. */
+.font-score-digits-x {
+  display: inline-block;
+  transform: scaleX(1.25);
+  transform-origin: center;
+}
+
+
+:root {
+  --bg: #0F172A;
+  --bg-card: #1E293B;
+  --bg-border: #334155;
+  --text: #F1F5F9;
+  --text-muted: #94A3B8;
+  color-scheme: dark;
+}
+
+/* Texto rolando na barra inferior do placar: entra pela direita (padding-left de 100% da barra) e sai
+   inteiro pela esquerda (-100% do próprio elemento, que inclui esse padding). */
+@keyframes placar-barra-rolar {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-100%); }
+}
+
+/* ── Estilos de "like" do placar público (Configurações > Editar placar > Like) ──
+   Cada aparição dura ~7 s (o placar repete a cada 67 s, igual ao Padrão). */
+@keyframes lk-beat { 0%,100% { transform: scale(1) } 15% { transform: scale(1.35) } 30% { transform: scale(0.95) } 45% { transform: scale(1.25) } 60% { transform: scale(1) } }
+@keyframes lk-open { 0% { max-width: 0; opacity: 0 } 8% { opacity: 1 } 12%,88% { max-width: 420px; opacity: 1 } 100% { max-width: 0; opacity: 0 } }
+@keyframes lk-float { 0% { transform: translate(0,0) scale(0.6); opacity: 0 } 15% { opacity: 1 } 100% { transform: translate(var(--lk-dx,0px),-64px) scale(1.1); opacity: 0 } }
+@keyframes lk-pop { 0% { transform: scale(0) rotate(-35deg) } 35% { transform: scale(1.4) rotate(12deg) } 55% { transform: scale(0.9) rotate(-6deg) } 75% { transform: scale(1.1) rotate(0) } 90% { transform: scale(1) } 100% { transform: scale(1) } }
+@keyframes lk-ring { 0% { transform: scale(0.2); opacity: 0.9 } 100% { transform: scale(2.6); opacity: 0 } }
+@keyframes lk-reveal { 0% { clip-path: inset(0 100% 0 0) } 15%,88% { clip-path: inset(0 0 0 0) } 100% { clip-path: inset(0 0 0 100%) } }
+@keyframes lk-cursor { 0% { transform: translate(70px,40px); opacity: 0 } 15% { opacity: 1 } 30% { transform: translate(0,0) } 34% { transform: translate(0,0) scale(0.85) } 40% { transform: translate(0,0) scale(1) } 70% { transform: translate(0,0); opacity: 1 } 85%,100% { transform: translate(60px,40px); opacity: 0 } }
+@keyframes lk-press { 0%,31% { transform: scale(1) } 35% { transform: scale(0.88) } 42% { transform: scale(1.06) } 48%,100% { transform: scale(1) } }
+@keyframes lk-plus { 0%,36% { transform: translateY(0); opacity: 0 } 42% { opacity: 1 } 70% { transform: translateY(-34px); opacity: 0 } 100% { opacity: 0 } }
+@keyframes lk-bubble { 0%,38% { transform: translateX(14px); opacity: 0 } 46%,88% { transform: translateX(0); opacity: 1 } 100% { transform: translateX(14px); opacity: 0 } }
+@keyframes lk-flicker {
+  0% { opacity: 0 } 4% { opacity: 1 } 6% { opacity: 0.2 } 9% { opacity: 1 } 11% { opacity: 0.4 } 14%,86% { opacity: 1 }
+  88% { opacity: 0.3 } 90% { opacity: 1 } 93% { opacity: 0.1 } 100% { opacity: 0 }
+}
+@keyframes lk-glow { 0%,100% { filter: brightness(1) } 50% { filter: brightness(1.45) } }
+@keyframes lk-slide-skew { 0% { transform: translateX(-120%) skewX(-18deg); opacity: 0 } 12%,86% { transform: translateX(0) skewX(-12deg); opacity: 1 } 100% { transform: translateX(-120%) skewX(-18deg); opacity: 0 } }
+@keyframes lk-rise { 0% { transform: translateY(30px) scale(0.5) rotate(0); opacity: 0 } 15% { opacity: 1 } 100% { transform: translateY(-72px) scale(1.15) rotate(var(--lk-rot,15deg)); opacity: 0 } }
+/* Botão do estilo "Clique": troca de cor no instante do clique e volta no fim */
+@keyframes lk-flicker-on { 0% { opacity: 0 } 35% { opacity: 1 } 88% { opacity: 0 } }
+
+/* ── Placar Padrão e Like Padrão (copiados do placar público do StatCourt) ── */
+@keyframes foul-flash { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+.foul-dot-flash { animation: foul-flash 0.4s ease-in-out 5; }
+.font-digital { font-family: 'Orbitron', monospace; }
+@keyframes score-enter { 0% { transform: translateY(-110%); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+.score-enter { animation: score-enter 0.52s cubic-bezier(0.22,1,0.36,1) forwards; }
+@keyframes like-emoji-click { 0% { transform: scale(1); } 15% { transform: scale(0.7); } 40% { transform: scale(1.35); } 65% { transform: scale(0.9); } 80% { transform: scale(1.1); } 100% { transform: scale(1); } }
+@keyframes like-emoji-click2 { 0% { transform: scale(1); } 15% { transform: scale(0.7); } 40% { transform: scale(1.35); } 65% { transform: scale(0.9); } 80% { transform: scale(1.1); } 100% { transform: scale(1); } }
+.like-emoji-click { animation: like-emoji-click 0.6s ease 0.6s forwards, like-emoji-click2 0.6s ease 6.8s forwards; display: inline-block; }
+@keyframes like-bar-enter { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+@keyframes like-bar-exit { from { transform: scaleX(1); opacity: 1; } to { transform: scaleX(0); opacity: 0; } }
+.like-bar-enter { animation: like-bar-enter 0.6s cubic-bezier(0.22,1,0.36,1) forwards, like-bar-exit 0.6s cubic-bezier(0.22,1,0.36,1) 6.2s forwards; transform-origin: right; white-space: nowrap; }
+
+/* ── Painel ── */
+.card { background: var(--bg-card); border: 1px solid var(--bg-border); border-radius: 12px; padding: 12px; }
+.btn { border-radius: 8px; padding: 6px 10px; font-weight: 700; font-size: 13px; background: var(--bg); border: 1px solid var(--bg-border); color: var(--text); cursor: pointer; transition: background .15s, border-color .15s; }
+.btn:hover:not(:disabled) { border-color: #F97316; }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn-primary { background: #F97316; border-color: #F97316; color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #EA580C; }
+.btn-on { background: rgba(249,115,22,.18); border-color: #F97316; color: #FDBA74; }
+.campo { background: var(--bg); border: 1px solid var(--bg-border); border-radius: 8px; padding: 6px 8px; font-size: 13px; color: var(--text); width: 100%; }
+.campo:focus { outline: none; border-color: #F97316; }
+.rotulo { font-size: 11px; color: var(--text-muted); }
