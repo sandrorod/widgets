@@ -32,7 +32,7 @@ function EstiloPlacar({ e, acao, agora }: Props) {
           return (
             <button key={m.id} type="button" className={`w-full text-left rounded-lg border p-1.5 ${ativo ? 'border-court-orange bg-court-orange/10' : 'border-court-dark-border hover:border-court-orange/50'}`}
               onClick={() => acao({ t: 'definir', parte: 'estilo', valor: { modelo: m.id, cores: structuredClone(m.cores), fontes: { ...m.fontes } } })}>
-              <Mini largura={PLACAR_LARGURA} altura={base.barra.ativa && base.barra.texto.trim() ? 77 : 53} escala={0.39}>
+              <Mini largura={PLACAR_LARGURA} altura={base.barra.ativa && base.barra.texto.trim() ? 77 : 53} escala={0.34}>
                 <Placar d={{ ...base, barraVisivel: base.barra.ativa && Boolean(base.barra.texto.trim()), modelo: m.id, cores: ativo ? e.cores : m.cores, fontes: ativo ? e.fontes : m.fontes }} />
               </Mini>
               <p className={`text-xs font-bold mt-1 ${ativo ? 'text-court-orange' : ''}`}>{m.label} <span className="font-normal text-court-muted">· {m.descricao}</span></p>

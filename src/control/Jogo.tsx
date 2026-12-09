@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatarRelogio, restante, rotuloPeriodo, type Acao, type Estado, type Lado } from '../shared/state'
 import { Cor, enviarImagem, Imagem, Secao, Texto } from './ui'
+import ClockEditPopup, { formatTime } from './ClockEditPopup'
 
 function Contador({ rotulo, valor, max, onMais, onMenos }: { rotulo: string; valor: number; max: number; onMais: () => void; onMenos: () => void }) {
   return (
@@ -72,27 +73,39 @@ function TimeCard({ e, lado, acao, atalhos }: { e: Estado; lado: Lado; acao: (a:
 function Relogio({ e, agora, acao }: { e: Estado; agora: number; acao: (a: Acao) => void }) {
   const r = e.relogio
   const ms = restante(r, agora)
-  const [texto, setTexto] = useState('')
-  const definir = () => {
-    const m = /^(\d{1,2})(?::(\d{1,2}))?$/.exec(texto.trim())
-    if (!m) return
-    acao({ t: 'relogioDefinir', ms: (Number(m[1]) * 60 + Number(m[2] ?? 0)) * 1000 })
-    setTexto('')
+  // Dois cliques no relógio: popup com minutos e segundos (MM:SS); null = fechado
+  const [editando, setEditando] = useState<string | null>(null)
+  const maxSecs = Math.max(r.periodoMin, 5) * 60
+  const salvar = () => {
+    if (editando === null) return
+    const [m = '0', sec = '0'] = editando.split(':')
+    const total = Math.min(maxSecs, (parseInt(m, 10) || 0) * 60 + Math.min(59, parseInt(sec, 10) || 0))
+    acao({ t: 'relogioDefinir', ms: total * 1000 })
+    setEditando(null)
   }
   return (
     <div className="card space-y-2">
-      <div className="flex items-center gap-3 flex-wrap">
-        <span className={`text-4xl sm:text-5xl font-black tabular-nums ${r.rodando ? 'text-green-400' : ''}`} style={{ fontFamily: "'Orbitron', monospace" }}>{formatarRelogio(ms)}</span>
+      <div className="flex items-center gap-3 flex-wrap relative">
+        <span className={`text-4xl sm:text-5xl font-black tabular-nums cursor-pointer select-none touch-manipulation ${r.rodando ? 'text-green-400' : ''}`} style={{ fontFamily: "'Orbitron', monospace" }}
+          title="Dois cliques para editar o tempo" onDoubleClick={() => setEditando(formatTime(Math.ceil(ms / 1000)))}>{formatarRelogio(ms)}</span>
         <button type="button" className={`btn ${r.rodando ? '' : 'btn-primary'} flex-1 min-w-[130px] text-lg py-3`} onClick={() => acao({ t: 'relogio', rodar: !r.rodando })} disabled={!r.rodando && ms <= 0}>
           {r.rodando ? '⏸ Pausar' : '▶ Iniciar'} <span className="hidden sm:inline text-[11px] font-normal opacity-70">(espaço)</span>
         </button>
+        {editando !== null && (
+          <ClockEditPopup
+            value={editando}
+            onChange={(v) => setEditando((prev) => (typeof v === 'function' ? v(prev ?? '00:00') : v))}
+            maxSecs={maxSecs}
+            onConfirm={salvar}
+            onCancel={() => setEditando(null)}
+          />
+        )}
       </div>
       <div className="grid grid-cols-4 gap-1">
         {[-10_000, -1000, 1000, 10_000].map((d) => <button key={d} type="button" className="btn" onClick={() => acao({ t: 'relogioAjustar', ms: d })}>{d > 0 ? '+' : '−'}{Math.abs(d) / 1000}s</button>)}
       </div>
       <div className="flex items-center gap-2">
-        <input className="campo text-center tabular-nums" style={{ width: 72 }} placeholder="mm:ss" inputMode="numeric" value={texto} aria-label="Tempo (mm:ss)" onChange={(ev) => setTexto(ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter') definir() }} />
-        <button type="button" className="btn" onClick={definir} disabled={!texto.trim()}>Definir</button>
+        <span className="rotulo">Dois cliques no relógio para editar o tempo</span>
         <label className="ml-auto flex items-center gap-1.5 text-xs font-bold" title="Mostrar o relógio no placar da transmissão"><input type="checkbox" checked={r.mostrar} onChange={(ev) => acao({ t: 'definir', parte: 'relogioCfg', valor: { mostrar: ev.target.checked } })} /> Mostrar</label>
       </div>
       <div className="flex items-center gap-3 flex-wrap">
