@@ -12,11 +12,22 @@ import { Cor, Deslizar, Escolha, Imagem, Secao, Texto } from './ui'
 
 type Props = { e: Estado; acao: (a: Acao) => void; agora: number }
 
-/** Miniatura do placar reduzida para caber no botão. */
+/** Miniatura do placar reduzida para caber no botão: usa a escala pedida, ou menos se a moldura for mais estreita (celular). */
 function Mini({ children, largura, altura, escala }: { children: ReactNode; largura: number; altura: number; escala: number }) {
+  const [caixa, setCaixa] = useState<HTMLDivElement | null>(null)
+  const [disponivel, setDisponivel] = useState(Infinity)
+  useEffect(() => {
+    if (!caixa) return
+    const ro = new ResizeObserver(([en]) => setDisponivel(en.contentRect.width))
+    ro.observe(caixa)
+    return () => ro.disconnect()
+  }, [caixa])
+  const k = Math.min(escala, disponivel / largura)
   return (
-    <div style={{ width: largura * escala, height: altura * escala, overflow: 'hidden' }}>
-      <div style={{ width: largura, transform: `scale(${escala})`, transformOrigin: 'top left', pointerEvents: 'none' }}>{children}</div>
+    <div ref={setCaixa} style={{ width: '100%', maxWidth: largura * escala }}>
+      <div style={{ width: largura * k, height: altura * k, overflow: 'hidden' }}>
+        <div style={{ width: largura, transform: `scale(${k})`, transformOrigin: 'top left', pointerEvents: 'none' }}>{children}</div>
+      </div>
     </div>
   )
 }
