@@ -7,7 +7,7 @@ import ComentarioCard from '../components/ComentarioCard'
 import { ESTILOS_FALTAS, FONTES, PLACAR_LARGURA, PLACAR_MODELOS, PLACAR_PARTES, TAM_MAX, TAM_MIN, type PlacarFontes } from '../lib/placarEstilo'
 import { LIKE_ESTILOS } from '../lib/placarLike'
 import { COMENTARIO_MODELOS, DEFAULT_COMENTARIO_CORES, DEFAULT_PLACAR_COMENTARIO, TAM_COMENTARIO_MAX, TAM_COMENTARIO_MIN, type ComentarioCores } from '../lib/placarComentario'
-import type { Acao, Estado, Posicao } from '../shared/state'
+import { barraNaTela, type Acao, type Estado, type Posicao } from '../shared/state'
 import { Cor, Deslizar, Escolha, Imagem, Secao, Texto } from './ui'
 
 type Props = { e: Estado; acao: (a: Acao) => void; agora: number }
@@ -32,8 +32,8 @@ function EstiloPlacar({ e, acao, agora }: Props) {
           return (
             <button key={m.id} type="button" className={`w-full text-left rounded-lg border p-1.5 ${ativo ? 'border-court-orange bg-court-orange/10' : 'border-court-dark-border hover:border-court-orange/50'}`}
               onClick={() => acao({ t: 'definir', parte: 'estilo', valor: { modelo: m.id, cores: structuredClone(m.cores), fontes: { ...m.fontes } } })}>
-              <Mini largura={PLACAR_LARGURA} altura={base.barra.texto.trim() ? 77 : 53} escala={0.39}>
-                <Placar d={{ ...base, modelo: m.id, cores: ativo ? e.cores : m.cores, fontes: ativo ? e.fontes : m.fontes }} />
+              <Mini largura={PLACAR_LARGURA} altura={base.barra.ativa && base.barra.texto.trim() ? 77 : 53} escala={0.39}>
+                <Placar d={{ ...base, barraVisivel: base.barra.ativa && Boolean(base.barra.texto.trim()), modelo: m.id, cores: ativo ? e.cores : m.cores, fontes: ativo ? e.fontes : m.fontes }} />
               </Mini>
               <p className={`text-xs font-bold mt-1 ${ativo ? 'text-court-orange' : ''}`}>{m.label} <span className="font-normal text-court-muted">· {m.descricao}</span></p>
             </button>
@@ -68,11 +68,28 @@ function EstiloPlacar({ e, acao, agora }: Props) {
   )
 }
 
-function BarraEditor({ e, acao }: Props) {
+/** Número digitado: vale ao sair do campo ou com Enter (o campo vazio no meio da digitação não vai). */
+function Numero({ valor, min, max, passo = 1, onChange }: { valor: number; min: number; max: number; passo?: number; onChange: (v: number) => void }) {
+  const [texto, setTexto] = useState(String(valor))
+  useEffect(() => { setTexto(String(valor)) }, [valor])
+  const aplicar = () => {
+    const n = Number(texto.replace(',', '.'))
+    if (Number.isFinite(n) && texto.trim()) onChange(Math.min(max, Math.max(min, n)))
+    else setTexto(String(valor))
+  }
+  return <input type="number" inputMode="decimal" className="campo w-20" min={min} max={max} step={passo} value={texto} onChange={(ev) => setTexto(ev.target.value)} onBlur={aplicar} onKeyDown={(ev) => { if (ev.key === 'Enter') aplicar() }} />
+}
+
+function BarraEditor({ e, acao, agora }: Props) {
   const b = e.barra
   const def = (valor: Partial<typeof b>) => acao({ t: 'definir', parte: 'barra', valor })
+  const naTela = barraNaTela(b, agora)
   return (
-    <Secao titulo="Barra embaixo do placar">
+    <Secao titulo="Barra embaixo do placar" extra={
+      <label className="flex items-center gap-1.5 text-xs font-bold" title="Liga ou desliga a barra (o texto e as cores ficam guardados)">
+        <input type="checkbox" checked={b.ativa} onChange={(ev) => def({ ativa: ev.target.checked })} /> {b.ativa ? 'Ligada' : 'Desligada'}
+      </label>
+    }>
       <Texto valor={b.texto} onChange={(texto) => def({ texto })} placeholder="Texto (vazio = sem barra)" max={160} maiusculas />
       <div className="grid grid-cols-2 gap-1.5">
         <Cor rotulo="Fundo" valor={b.corFundo} onChange={(corFundo) => def({ corFundo })} />
@@ -81,6 +98,23 @@ function BarraEditor({ e, acao }: Props) {
       <Escolha valor={b.alinhamento} opcoes={[{ id: 'esquerda', label: 'Esquerda' }, { id: 'centro', label: 'Centro' }, { id: 'direita', label: 'Direita' }]} onChange={(alinhamento) => def({ alinhamento })} />
       <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={b.rolando} onChange={(ev) => def({ rolando: ev.target.checked })} /> Texto correndo</label>
       {b.rolando && <Deslizar rotulo="Velocidade" valor={b.velocidade} min={10} max={200} passo={5} onChange={(velocidade) => def({ velocidade })} />}
+      <span className="rotulo">Quando aparece</span>
+      <Escolha valor={b.modo} opcoes={[{ id: 'sempre', label: 'Sempre na tela' }, { id: 'intervalo', label: 'De tempos em tempos' }]} onChange={(modo) => def({ modo })} />
+      {b.modo === 'intervalo' && (
+        <>
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            <span>Desce a cada</span>
+            <Numero valor={b.aCadaMin} min={0.5} max={120} passo={0.5} onChange={(aCadaMin) => def({ aCadaMin })} />
+            <span>min e fica</span>
+            <Numero valor={b.duracaoSeg} min={3} max={3600} onChange={(duracaoSeg) => def({ duracaoSeg })} />
+            <span>s na tela</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" className="btn btn-primary" disabled={!b.ativa || !b.texto.trim()} onClick={() => def({ disparo: agora })}>▶ Mostrar agora</button>
+            <span className="rotulo">{!b.ativa || !b.texto.trim() ? 'Ligue a barra e escreva um texto.' : naTela ? '● Na tela agora' : 'Recolhida agora'}</span>
+          </div>
+        </>
+      )}
     </Secao>
   )
 }

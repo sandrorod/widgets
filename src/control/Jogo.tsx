@@ -1,8 +1,8 @@
 // Lançamento do placar: pontos, faltas, tempos, período e relógio. Atalhos de teclado (fora dos campos de texto):
 // espaço = iniciar/pausar o relógio; Q/W/E = +1/+2/+3 casa; I/O/P = +1/+2/+3 visitante; ⌘Z/Ctrl+Z = desfazer.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatarRelogio, restante, rotuloPeriodo, type Acao, type Estado, type Lado } from '../shared/state'
-import { Cor, Imagem, Secao, Texto } from './ui'
+import { Cor, enviarImagem, Imagem, Secao, Texto } from './ui'
 
 function Contador({ rotulo, valor, max, onMais, onMenos }: { rotulo: string; valor: number; max: number; onMais: () => void; onMenos: () => void }) {
   return (
@@ -17,12 +17,42 @@ function Contador({ rotulo, valor, max, onMais, onMenos }: { rotulo: string; val
 
 function TimeCard({ e, lado, acao, atalhos }: { e: Estado; lado: Lado; acao: (a: Acao) => void; atalhos: string }) {
   const t = e[lado]
+  const parte = lado === 'casa' ? 'casaInfo' : 'visitanteInfo'
+  const arquivo = useRef<HTMLInputElement>(null)
+  const [enviando, setEnviando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const [nome, setNome] = useState<string | null>(null)
+  const salvarNome = () => {
+    if (nome !== null && nome.trim() && nome.trim() !== t.nome) acao({ t: 'definir', parte, valor: { nome: nome.trim() } })
+    setNome(null)
+  }
   return (
     <div className="card space-y-2" style={{ borderTop: `4px solid ${t.cor}` }}>
       <div className="flex items-center gap-2">
-        {t.logo ? <img src={t.logo} alt="" className="w-8 h-8 rounded-full object-cover" /> : <span className="w-8 h-8 rounded-full" style={{ background: t.cor }} />}
+        {/* Dois cliques no logo: escolher a imagem do time */}
+        <button type="button" className="relative w-10 h-10 rounded-full overflow-hidden shrink-0 border border-court-dark-border touch-manipulation" style={{ background: t.cor }}
+          title="Dois cliques para trocar o logo do time" aria-label={`Trocar o logo de ${t.nome}`} onDoubleClick={() => arquivo.current?.click()}>
+          {t.logo && <img src={t.logo} alt="" className="w-full h-full object-cover" />}
+          {enviando && <span className="absolute inset-0 flex items-center justify-center bg-black/60 text-[10px]">…</span>}
+        </button>
+        <input ref={arquivo} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" className="hidden" onChange={async (ev) => {
+          const f = ev.target.files?.[0]
+          ev.target.value = ''
+          if (!f) return
+          setErro(null)
+          setEnviando(true)
+          try { acao({ t: 'definir', parte, valor: { logo: await enviarImagem(f) } }) } catch (err) { setErro(err instanceof Error ? err.message : String(err)) } finally { setEnviando(false) }
+        }} />
         <div className="min-w-0 flex-1">
-          <p className="font-black truncate">{t.nome}</p>
+          {/* Dois cliques no nome: renomear (Enter salva, Esc cancela) */}
+          {nome !== null ? (
+            <input className="campo font-black py-0.5" value={nome} autoFocus maxLength={40} aria-label="Nome do time"
+              onChange={(ev) => setNome(ev.target.value)} onBlur={salvarNome}
+              onKeyDown={(ev) => { if (ev.key === 'Enter') salvarNome(); else if (ev.key === 'Escape') setNome(null) }} />
+          ) : (
+            <p className="font-black truncate cursor-text select-none touch-manipulation" title="Dois cliques para mudar o nome" onDoubleClick={() => setNome(t.nome)}>{t.nome}</p>
+          )}
+          {erro && <p className="text-[11px] text-red-400">{erro}</p>}
           <p className="rotulo">{lado === 'casa' ? 'Casa' : 'Visitante'}<span className="hidden sm:inline"> · teclas {atalhos}</span></p>
         </div>
         <span className="text-5xl font-black tabular-nums">{t.pontos}</span>
@@ -57,15 +87,17 @@ function Relogio({ e, agora, acao }: { e: Estado; agora: number; acao: (a: Acao)
           {r.rodando ? '⏸ Pausar' : '▶ Iniciar'} <span className="hidden sm:inline text-[11px] font-normal opacity-70">(espaço)</span>
         </button>
       </div>
-      <div className="flex flex-wrap gap-1">
+      <div className="grid grid-cols-4 gap-1">
         {[-10_000, -1000, 1000, 10_000].map((d) => <button key={d} type="button" className="btn" onClick={() => acao({ t: 'relogioAjustar', ms: d })}>{d > 0 ? '+' : '−'}{Math.abs(d) / 1000}s</button>)}
-        <input className="campo w-20" placeholder="mm:ss" value={texto} onChange={(ev) => setTexto(ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter') definir() }} />
+      </div>
+      <div className="flex items-center gap-2">
+        <input className="campo text-center tabular-nums" style={{ width: 72 }} placeholder="mm:ss" inputMode="numeric" value={texto} aria-label="Tempo (mm:ss)" onChange={(ev) => setTexto(ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter') definir() }} />
         <button type="button" className="btn" onClick={definir} disabled={!texto.trim()}>Definir</button>
+        <label className="ml-auto flex items-center gap-1.5 text-xs font-bold" title="Mostrar o relógio no placar da transmissão"><input type="checkbox" checked={r.mostrar} onChange={(ev) => acao({ t: 'definir', parte: 'relogioCfg', valor: { mostrar: ev.target.checked } })} /> Mostrar</label>
       </div>
       <div className="flex items-center gap-3 flex-wrap">
-        <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={r.mostrar} onChange={(ev) => acao({ t: 'definir', parte: 'relogioCfg', valor: { mostrar: ev.target.checked } })} /> Mostrar relógio no placar</label>
-        <label className="flex items-center gap-1.5 text-xs">Período de
-          <input type="number" min={1} max={60} className="campo w-14" value={r.periodoMin} onChange={(ev) => acao({ t: 'definir', parte: 'relogioCfg', valor: { periodoMin: Number(ev.target.value) || 10 } })} /> min
+        <label className="flex items-center gap-1.5 text-xs whitespace-nowrap">Cada período tem
+          <input type="number" min={1} max={60} style={{ width: 56 }} className="campo" value={r.periodoMin} onChange={(ev) => acao({ t: 'definir', parte: 'relogioCfg', valor: { periodoMin: Number(ev.target.value) || 10 } })} /> min
         </label>
       </div>
       {!r.mostrar && <p className="rotulo">Desligado: no modelo Padrão aparece o logo do canal no lugar do relógio.</p>}

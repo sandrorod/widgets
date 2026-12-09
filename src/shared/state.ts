@@ -28,6 +28,8 @@ export interface Relogio {
 }
 
 export interface Barra {
+  /** Desligada: não aparece, mesmo com texto */
+  ativa: boolean
   texto: string
   corTexto: string
   corFundo: string
@@ -35,6 +37,22 @@ export interface Barra {
   rolando: boolean
   /** px por segundo */
   velocidade: number
+  /** sempre = fica na tela; intervalo = desce a cada `aCadaMin` e sobe depois de `duracaoSeg` */
+  modo: 'sempre' | 'intervalo'
+  aCadaMin: number
+  duracaoSeg: number
+  /** "Mostrar agora": aparece por `duracaoSeg` a partir desta hora (do servidor) */
+  disparo: number
+}
+
+/** A barra está na tela agora? No modo intervalo conta pelo relógio do servidor (todas as telas juntas). */
+export function barraNaTela(b: Barra, agora: number): boolean {
+  if (!b.ativa || !b.texto.trim()) return false
+  if (b.modo === 'sempre') return true
+  const dur = b.duracaoSeg * 1000
+  if (agora - b.disparo >= 0 && agora - b.disparo < dur) return true
+  const periodo = b.aCadaMin * 60_000
+  return agora % periodo < Math.min(dur, periodo)
 }
 
 export interface Canal {
@@ -104,7 +122,7 @@ export function estadoInicial(agora = Date.now()): Estado {
     modelo: 'padrao',
     cores: structuredClone(m.cores),
     fontes: { ...DEFAULT_PLACAR_FONTES },
-    barra: { texto: '', corTexto: '#ffffff', corFundo: '#c8102e', alinhamento: 'centro', rolando: false, velocidade: 40 },
+    barra: { ativa: true, texto: '', corTexto: '#ffffff', corFundo: '#c8102e', alinhamento: 'centro', rolando: false, velocidade: 40, modo: 'sempre', aCadaMin: 2, duracaoSeg: 20, disparo: 0 },
     canal: { ativo: true, url: null, posicao: 'esquerda', fundo: null, tamanho: 100 },
     like: { ...DEFAULT_PLACAR_LIKE },
     comentario: { ...DEFAULT_PLACAR_COMENTARIO },
@@ -199,7 +217,11 @@ export function aplicar(e: Estado, a: Acao, agora: number): Estado {
           if (a.valor.cores) s.cores = a.valor.cores
           if (a.valor.fontes) s.fontes = a.valor.fontes
           break
-        case 'barra': Object.assign(s.barra, a.valor); break
+        case 'barra':
+          Object.assign(s.barra, a.valor)
+          s.barra.aCadaMin = limitar(Number(s.barra.aCadaMin) || 2, 0.5, 120)
+          s.barra.duracaoSeg = limitar(Number(s.barra.duracaoSeg) || 20, 3, 3600)
+          break
         case 'canal': Object.assign(s.canal, a.valor); break
         case 'like': Object.assign(s.like, a.valor); break
         case 'comentario':

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aplicar, completar, estadoInicial, formatarRelogio, restante } from './state'
+import { aplicar, barraNaTela, completar, estadoInicial, formatarRelogio, restante } from './state'
 
 const T0 = 1_000_000
 
@@ -60,5 +60,15 @@ describe('lançamento do placar', () => {
     expect(s.casa).toMatchObject({ nome: 'Pinheiros', pontos: 40, faltas: 0 })
     expect(s.relogio).toMatchObject({ rodando: false, restanteMs: 50_000 })
     expect(s.pos.placar.visivel).toBe(true)
+  })
+
+  it('barra: desligada some; de tempos em tempos desce a cada N min por S s; Mostrar agora vale por S s', () => {
+    const b = { ...estadoInicial(T0).barra, texto: 'FINAL', modo: 'intervalo' as const, aCadaMin: 2, duracaoSeg: 20, disparo: 0 }
+    expect(barraNaTela(b, 120_000 * 10 + 5_000)).toBe(true)
+    expect(barraNaTela(b, 120_000 * 10 + 25_000)).toBe(false)
+    expect(barraNaTela({ ...b, disparo: 120_000 * 10 + 30_000 }, 120_000 * 10 + 45_000)).toBe(true)
+    expect(barraNaTela({ ...b, modo: 'sempre' }, 120_000 * 10 + 25_000)).toBe(true)
+    expect(barraNaTela({ ...b, modo: 'sempre', ativa: false }, 0)).toBe(false)
+    expect(barraNaTela({ ...b, modo: 'sempre', texto: '  ' }, 0)).toBe(false)
   })
 })

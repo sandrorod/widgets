@@ -2,8 +2,8 @@
 // (PlacarLayouts), com a barra inferior colada embaixo. Serve para a transmissão e para as miniaturas do painel.
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import PlacarLayout from './PlacarLayouts'
-import { extrasPadraoDoModelo, fontFamily, LAYOUT_META, PLACAR_LARGURA, type PlacarCores, type PlacarFontes, type PlacarModeloId } from '../lib/placarEstilo'
-import { formatarRelogio, restante, rotuloPeriodo, type Barra, type Canal, type Estado } from '../shared/state'
+import { extrasPadraoDoModelo, fontFamily, LAYOUT_META, PLACAR_ALTURA, PLACAR_LARGURA, type PlacarCores, type PlacarFontes, type PlacarModeloId } from '../lib/placarEstilo'
+import { barraNaTela, formatarRelogio, restante, rotuloPeriodo, type Barra, type Canal, type Estado } from '../shared/state'
 
 export const CANAL_PADRAO = '/MAISBASQUETE.jpg'
 
@@ -46,6 +46,8 @@ export interface DadosPlacar {
   fontes: PlacarFontes
   canal: Canal
   barra: Barra
+  /** A barra está descida agora (no modo intervalo ela sobe e desce) */
+  barraVisivel: boolean
   relogio: string | null
   periodo: string
   casa: Estado['casa']
@@ -55,7 +57,7 @@ export interface DadosPlacar {
 /** Dados do placar a partir do estado, com o relógio na hora `agora` (do servidor). */
 export function dadosDoEstado(e: Estado, agora: number): DadosPlacar {
   return {
-    modelo: e.modelo, cores: e.cores, fontes: e.fontes, canal: e.canal, barra: e.barra,
+    modelo: e.modelo, cores: e.cores, fontes: e.fontes, canal: e.canal, barra: e.barra, barraVisivel: barraNaTela(e.barra, agora),
     relogio: e.relogio.mostrar ? formatarRelogio(restante(e.relogio, agora)) : null,
     periodo: rotuloPeriodo(e.periodo),
     casa: e.casa, visitante: e.visitante,
@@ -128,20 +130,28 @@ function Padrao({ d }: { d: DadosPlacar }) {
 
 const JUSTIFY = { esquerda: 'flex-start', centro: 'center', direita: 'flex-end' } as const
 
-function BarraInferior({ barra }: { barra: Barra }) {
-  if (!barra.texto.trim()) return null
+const BARRA_ALTURA = 24
+
+/** Barra colada embaixo do placar: desce ao aparecer e sobe ao recolher. */
+function BarraInferior({ barra, visivel }: { barra: Barra; visivel: boolean }) {
+  if (!barra.ativa || !barra.texto.trim()) return null
   const texto: CSSProperties = { color: barra.corTexto, fontSize: 14, letterSpacing: '0.12em' }
   // Uma volta: a barra inteira mais o próprio texto (~9 px por letra), na velocidade escolhida
   const volta = (PLACAR_LARGURA + barra.texto.length * 9) / Math.max(10, barra.velocidade)
   return (
-    <div className="flex items-center px-4" style={{ background: barra.corFundo, height: 24, justifyContent: JUSTIFY[barra.alinhamento] }}>
-      {barra.rolando ? (
-        <div style={{ overflow: 'hidden', width: '100%' }}>
-          <span className="font-black uppercase leading-none whitespace-nowrap inline-block" style={{ ...texto, paddingLeft: '100%', animation: `placar-barra-rolar ${volta}s linear infinite` }}>{barra.texto}</span>
-        </div>
-      ) : (
-        <span className="font-black uppercase leading-none whitespace-nowrap" style={texto}>{barra.texto}</span>
-      )}
+    <div style={{ height: visivel ? BARRA_ALTURA : 0, overflow: 'hidden', transition: 'height 600ms ease' }}>
+      <div className="flex items-center px-4" style={{
+        background: barra.corFundo, height: BARRA_ALTURA, justifyContent: JUSTIFY[barra.alinhamento],
+        transform: visivel ? 'translateY(0)' : 'translateY(-100%)', transition: 'transform 600ms ease',
+      }}>
+        {barra.rolando ? (
+          <div style={{ overflow: 'hidden', width: '100%' }}>
+            <span className="font-black uppercase leading-none whitespace-nowrap inline-block" style={{ ...texto, paddingLeft: '100%', animation: `placar-barra-rolar ${volta}s linear infinite`, animationPlayState: visivel ? 'running' : 'paused' }}>{barra.texto}</span>
+          </div>
+        ) : (
+          <span className="font-black uppercase leading-none whitespace-nowrap" style={texto}>{barra.texto}</span>
+        )}
+      </div>
     </div>
   )
 }
@@ -151,7 +161,8 @@ export default function Placar({ d }: { d: DadosPlacar }) {
   const meta = padrao ? null : LAYOUT_META[d.modelo as Exclude<PlacarModeloId, 'padrao'>]
   const logoCanal = d.canal.ativo ? d.canal.url ?? CANAL_PADRAO : null
   return (
-    <div style={{ width: PLACAR_LARGURA, fontFamily: "'Inter', sans-serif" }}>
+    // Guarda sempre o lugar da barra: o placar não sobe nem desce na tela quando ela aparece e some
+    <div style={{ width: PLACAR_LARGURA, fontFamily: "'Inter', sans-serif", height: PLACAR_ALTURA + (d.barra.ativa && d.barra.texto.trim() ? BARRA_ALTURA : 0) }}>
       <div className={padrao || meta?.shadow ? 'shadow-2xl' : ''} style={padrao
         ? { position: 'relative', overflow: 'hidden', borderRadius: '0 0 12px 12px' }
         : { position: 'relative', overflow: meta!.radius ? 'hidden' : 'visible', borderRadius: meta!.radius }}>
@@ -169,7 +180,7 @@ export default function Placar({ d }: { d: DadosPlacar }) {
             }}
           />
         )}
-        <BarraInferior barra={d.barra} />
+        <BarraInferior barra={d.barra} visivel={d.barraVisivel} />
       </div>
     </div>
   )
