@@ -220,7 +220,8 @@ export interface PlacarDados {
 /** Largura e acabamento de cada desenho (a barra inferior acompanha a largura). */
 /** Altura do placar Padrão: todos os desenhos usam a mesma, e a mesma largura (a do Padrão, até 1392). */
 export const PLACAR_ALTURA = 52.2
-export const PLACAR_LARGURA = 1392
+/** Widget: 40% mais estreito que o do StatCourt (1392), a pedido */
+export const PLACAR_LARGURA = 835
 
 export const LAYOUT_META: Record<LayoutAlternativo, { width: number; height: number; radius: number; shadow: boolean; gapBarra: number }> = {
   arena: { width: PLACAR_LARGURA, height: PLACAR_ALTURA, radius: 0, shadow: true, gapBarra: 0 },

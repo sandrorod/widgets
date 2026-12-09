@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import Placar, { dadosDoEstado } from '../components/Placar'
 import LikeWidget from '../components/LikeWidget'
 import ComentarioCard from '../components/ComentarioCard'
-import { ESTILOS_FALTAS, FONTES, PLACAR_MODELOS, PLACAR_PARTES, TAM_MAX, TAM_MIN, type PlacarFontes } from '../lib/placarEstilo'
+import { ESTILOS_FALTAS, FONTES, PLACAR_LARGURA, PLACAR_MODELOS, PLACAR_PARTES, TAM_MAX, TAM_MIN, type PlacarFontes } from '../lib/placarEstilo'
 import { LIKE_ESTILOS } from '../lib/placarLike'
 import { COMENTARIO_MODELOS, DEFAULT_COMENTARIO_CORES, DEFAULT_PLACAR_COMENTARIO, TAM_COMENTARIO_MAX, TAM_COMENTARIO_MIN, type ComentarioCores } from '../lib/placarComentario'
 import type { Acao, Estado, Posicao } from '../shared/state'
@@ -12,7 +12,7 @@ import { Cor, Deslizar, Escolha, Imagem, Secao, Texto } from './ui'
 
 type Props = { e: Estado; acao: (a: Acao) => void; agora: number }
 
-/** Miniatura de 1392 px de largura reduzida para caber no botão. */
+/** Miniatura do placar reduzida para caber no botão. */
 function Mini({ children, largura, altura, escala }: { children: ReactNode; largura: number; altura: number; escala: number }) {
   return (
     <div style={{ width: largura * escala, height: altura * escala, overflow: 'hidden' }}>
@@ -32,7 +32,7 @@ function EstiloPlacar({ e, acao, agora }: Props) {
           return (
             <button key={m.id} type="button" className={`w-full text-left rounded-lg border p-1.5 ${ativo ? 'border-court-orange bg-court-orange/10' : 'border-court-dark-border hover:border-court-orange/50'}`}
               onClick={() => acao({ t: 'definir', parte: 'estilo', valor: { modelo: m.id, cores: structuredClone(m.cores), fontes: { ...m.fontes } } })}>
-              <Mini largura={1392} altura={base.barra.texto.trim() ? 77 : 53} escala={0.235}>
+              <Mini largura={PLACAR_LARGURA} altura={base.barra.texto.trim() ? 77 : 53} escala={0.39}>
                 <Placar d={{ ...base, modelo: m.id, cores: ativo ? e.cores : m.cores, fontes: ativo ? e.fontes : m.fontes }} />
               </Mini>
               <p className={`text-xs font-bold mt-1 ${ativo ? 'text-court-orange' : ''}`}>{m.label} <span className="font-normal text-court-muted">· {m.descricao}</span></p>
