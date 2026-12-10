@@ -20,6 +20,8 @@ function TimeCard({ e, lado, acao, atalhos, recolher = false }: { e: Estado; lad
   const t = e[lado]
   // Na página só do placar (/placar) faltas e tempos vêm recolhidos: um clique abre
   const [contadores, setContadores] = useState(!recolher)
+  // No link /placar os botões de pontos têm 85% menos margem interna (8px 10px → 1,2px 1,5px)
+  const pontosEstilo = recolher ? { padding: '1.2px 1.5px' } : undefined
   const parte = lado === 'casa' ? 'casaInfo' : 'visitanteInfo'
   const arquivo = useRef<HTMLInputElement>(null)
   const [enviando, setEnviando] = useState(false)
@@ -61,8 +63,8 @@ function TimeCard({ e, lado, acao, atalhos, recolher = false }: { e: Estado; lad
         <span className="text-5xl font-black tabular-nums">{t.pontos}</span>
       </div>
       <div className="grid grid-cols-4 gap-1">
-        {[1, 2, 3].map((n) => <button key={n} type="button" className="btn btn-primary text-lg py-2" onClick={() => acao({ t: 'pontos', lado, n })}>+{n}</button>)}
-        <button type="button" className="btn text-lg py-2" onClick={() => acao({ t: 'pontos', lado, n: -1 })} disabled={t.pontos <= 0}>−1</button>
+        {[1, 2, 3].map((n) => <button key={n} type="button" className="btn btn-primary text-lg py-2" style={pontosEstilo} onClick={() => acao({ t: 'pontos', lado, n })}>+{n}</button>)}
+        <button type="button" className="btn text-lg py-2" style={pontosEstilo} onClick={() => acao({ t: 'pontos', lado, n: -1 })} disabled={t.pontos <= 0}>−1</button>
       </div>
       {!contadores ? (
         <button type="button" className="w-full flex items-center gap-3 text-xs text-court-muted hover:text-court-light" aria-expanded={false} onClick={() => setContadores(true)}>
