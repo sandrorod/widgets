@@ -181,7 +181,8 @@ function Painel({ sync }: { sync: Sync }) {
   const cabecalho = (
     <header className="flex items-center gap-3 px-4 py-2 border-b border-court-dark-border">
       <h1 className="font-black tracking-wide">WIDGET{area && <span className="text-court-muted font-bold"> · {AREAS[area]}</span>}</h1>
-      <span className={`text-[11px] ${sync.online ? 'text-green-400' : 'text-red-400'}`}>● {sync.online ? 'conectado' : 'sem conexão — tentando de novo'}</span>
+      <span className={`inline-block w-2.5 h-2.5 rounded-full ${sync.online ? 'bg-green-400' : 'bg-red-400'}`} role="status"
+        title={sync.online ? 'Conectado' : 'Sem conexão — tentando de novo'} aria-label={sync.online ? 'Conectado' : 'Sem conexão'} />
       {sync.erro && (
         <span className="ml-auto text-xs text-red-400 flex items-center gap-2 min-w-0"><span className="truncate">{sync.erro}</span><button type="button" className="btn text-[11px] px-2 py-0.5" onClick={sync.limparErro}>OK</button></span>
       )}

@@ -88,9 +88,13 @@ function Relogio({ e, agora, acao }: { e: Estado; agora: number; acao: (a: Acao)
       <div className="flex items-center gap-3 flex-wrap relative">
         <span className={`text-4xl sm:text-5xl font-black tabular-nums cursor-pointer select-none touch-manipulation ${r.rodando ? 'text-green-400' : ''}`} style={{ fontFamily: "'Orbitron', monospace" }}
           title="Dois cliques para editar o tempo" onDoubleClick={() => setEditando(formatTime(Math.ceil(ms / 1000)))}>{formatarRelogio(ms)}</span>
-        <button type="button" className={`btn ${r.rodando ? '' : 'btn-primary'} flex-1 min-w-[130px] text-lg py-3`} onClick={() => acao({ t: 'relogio', rodar: !r.rodando })} disabled={!r.rodando && ms <= 0}>
-          {r.rodando ? '⏸ Pausar' : '▶ Iniciar'} <span className="hidden sm:inline text-[11px] font-normal opacity-70">(espaço)</span>
+        <button type="button" className={`btn ${r.rodando ? '' : 'btn-primary'} px-3 py-1.5`} title="Iniciar/pausar o relógio (espaço)" onClick={() => acao({ t: 'relogio', rodar: !r.rodando })} disabled={!r.rodando && ms <= 0}>
+          {r.rodando ? '⏸ Pausar' : '▶ Iniciar'}
         </button>
+        {/* Mostrar o relógio no placar da transmissão: ON/OFF */}
+        <button type="button" className={`btn ml-auto px-2.5 py-1.5 text-xs ${r.mostrar ? 'btn-on' : 'text-court-muted'}`} aria-pressed={r.mostrar}
+          title={r.mostrar ? 'Relógio aparecendo no placar (clique para esconder)' : 'Relógio escondido no placar (clique para mostrar)'}
+          onClick={() => acao({ t: 'definir', parte: 'relogioCfg', valor: { mostrar: !r.mostrar } })}>{r.mostrar ? 'ON' : 'OFF'}</button>
         {editando !== null && (
           <ClockEditPopup
             value={editando}
@@ -100,10 +104,6 @@ function Relogio({ e, agora, acao }: { e: Estado; agora: number; acao: (a: Acao)
             onCancel={() => setEditando(null)}
           />
         )}
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="rotulo">Dois cliques no relógio para editar o tempo</span>
-        <label className="ml-auto flex items-center gap-1.5 text-xs font-bold" title="Mostrar o relógio no placar da transmissão"><input type="checkbox" checked={r.mostrar} onChange={(ev) => acao({ t: 'definir', parte: 'relogioCfg', valor: { mostrar: ev.target.checked } })} /> Mostrar</label>
       </div>
       <div className="flex items-center gap-3 flex-wrap">
         <label className="flex items-center gap-1.5 text-xs whitespace-nowrap">Cada período tem
@@ -146,7 +146,7 @@ export default function Jogo({ e, agora, acao, podeDesfazer }: { e: Estado; agor
         <button type="button" className="btn w-8" onClick={() => acao({ t: 'periodo', n: -1 })} disabled={e.periodo <= 1}>−</button>
         <span className="text-2xl font-black w-12 text-center">{rotuloPeriodo(e.periodo)}</span>
         <button type="button" className="btn w-8" onClick={() => acao({ t: 'periodo', n: 1 })}>+</button>
-        <button type="button" className="btn btn-primary" onClick={() => acao({ t: 'proximoPeriodo' })} title="Zera faltas e tempos e volta o relógio para o tempo do período">Próximo período</button>
+        <button type="button" className="btn btn-primary" onClick={() => acao({ t: 'proximoPeriodo' })} title="Próximo período: zera faltas e tempos e volta o relógio para o tempo do período" aria-label="Próximo período">➜</button>
       </div>
       <div className="flex gap-2">
         <button type="button" className="btn flex-1" onClick={() => acao({ t: 'desfazer' })} disabled={!podeDesfazer}>↶ Desfazer<span className="hidden sm:inline"> (⌘Z)</span></button>
