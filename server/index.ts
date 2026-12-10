@@ -8,7 +8,7 @@ import { networkInterfaces } from 'node:os'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { aplicar, completar, DESFAZIVEIS, type Acao, type Estado } from '../src/shared/state'
 import { Chaves, LeitorYoutube, type MensagemChat } from './youtube'
@@ -19,6 +19,26 @@ const DADOS = join(RAIZ, 'data')
 const ENVIOS = join(DADOS, 'envios')
 const ARQ_ESTADO = join(DADOS, 'state.json')
 const producao = process.env.NODE_ENV === 'production'
+/** Com PAINEL_SENHA definida (no servidor da internet), o painel pede senha; a /overlay continua aberta, só para ver. */
+const SENHA = process.env.PAINEL_SENHA ?? ''
+const COOKIE = 'widget_painel'
+const tokenPainel = SENHA ? createHmac('sha256', SENHA).update('widget-painel').digest('hex') : ''
+
+function igual(a: string, b: string): boolean {
+  const x = Buffer.from(a), y = Buffer.from(b)
+  return x.length === y.length && timingSafeEqual(x, y)
+}
+function lerCookie(cabecalho: string | undefined, nome: string): string {
+  for (const parte of (cabecalho ?? '').split(';')) {
+    const [k, ...v] = parte.trim().split('=')
+    if (k === nome) return decodeURIComponent(v.join('='))
+  }
+  return ''
+}
+/** Quem pode mexer: sem senha configurada, todos; com senha, só quem entrou no painel (cookie). */
+function liberado(cookie: string | undefined): boolean {
+  return !SENHA || igual(lerCookie(cookie, COOKIE), tokenPainel)
+}
 
 await mkdir(ENVIOS, { recursive: true })
 
@@ -88,11 +108,13 @@ async function conectarYoutube(url: string): Promise<void> {
   }
 }
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req: import('node:http').IncomingMessage) => {
+  const podeMexer = liberado(req.headers.cookie)
   enviar(ws, msgEstado())
   enviar(ws, { t: 'chat', reset: true, novas: chat })
   enviar(ws, { t: 'chaves', chaves: chaves.mascaradas() })
   ws.on('message', async (raw) => {
+    if (!podeMexer) return
     let m: any
     try { m = JSON.parse(String(raw)) } catch { return }
     try {
@@ -143,6 +165,24 @@ setInterval(() => {
 http.on('upgrade', (req, socket, head) => {
   if (req.url !== '/ws') return
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
+})
+
+// Senha do painel: pede usuário/senha do navegador (qualquer usuário) e grava um cookie para o WebSocket.
+// Ficam abertos só a página da transmissão e o que ela carrega (scripts, imagens, logos enviados).
+app.use((req, res, next) => {
+  if (!SENHA) return next()
+  const aberto = req.path === '/overlay' || req.path === '/overlay.html' || req.path.startsWith('/assets/') || req.path.startsWith('/envios/') || /\.(png|jpe?g|webp|svg|gif|ico|woff2?)$/i.test(req.path)
+  if (aberto && req.method === 'GET') return next()
+  if (liberado(req.headers.cookie)) return next()
+  const [tipo, valor] = (req.headers.authorization ?? '').split(' ')
+  const senha = tipo === 'Basic' && valor ? Buffer.from(valor, 'base64').toString().split(':').slice(1).join(':') : ''
+  if (senha && igual(senha, SENHA)) {
+    const seguro = req.secure || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
+    res.setHeader('Set-Cookie', `${COOKIE}=${tokenPainel}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${seguro}`)
+    return next()
+  }
+  res.setHeader('WWW-Authenticate', 'Basic realm="Widget - painel", charset="UTF-8"')
+  res.status(401).send('Senha do painel necessária.')
 })
 
 // Imagens enviadas pelo painel (logos dos times e do canal)

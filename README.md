@@ -41,3 +41,12 @@ O chat usa a YouTube Data API. Cadastre uma ou mais chaves em **Chaves do YouTub
 ## Dados
 
 Tudo fica em `data/` (fora do git): o estado do jogo e da aparência (`state.json`), as chaves (`chaves.json`) e as imagens enviadas (`envios/`).
+
+## No EasyPanel
+
+1. Novo serviço **App** chamado `widget`, origem GitHub `sandrorod/widgets`, branch `main`, build pelo **Dockerfile**.
+2. Variável de ambiente `PAINEL_SENHA` = a senha do painel (o navegador pede usuário e senha; o usuário pode ser qualquer um).
+3. Volume (Mount) em `/app/data`: guarda o placar, as chaves do YouTube e os logos enviados entre um deploy e outro.
+4. Domínio apontando para a porta **3000**.
+
+O painel fica em `https://SEU-DOMINIO/` (com senha) e a transmissão em `https://SEU-DOMINIO/overlay` (aberta, só para ver — é essa que vai no Prism).
