@@ -1,5 +1,5 @@
-// Painel do Widget (/): tudo numa tela só. À esquerda o lançamento do jogo, no meio a prévia da transmissão e
-// o chat do YouTube, à direita a aparência. A transmissão em si fica em /overlay (fonte "Web" do Prism).
+// Painel do Widget (/): tudo numa tela só, em três colunas que ele pode reordenar arrastando pela alça ⠿:
+// o lançamento do jogo, a prévia da transmissão com o chat do YouTube e a aparência. A transmissão em si fica em /overlay (fonte "Web" do Prism).
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../index.css'
@@ -8,20 +8,58 @@ import Jogo from './Jogo'
 import Youtube, { Chaves } from './Youtube'
 import Aparencia from './Aparencia'
 
-function Previa({ altura }: { altura: number }) {
-  const link = `${location.origin}/overlay`
+/** Copia o link; fora de https (ex.: IP da rede) o navegador não deixa, então mostra o link para copiar à mão. */
+async function copiarLink(link: string): Promise<boolean> {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('sem clipboard')
+    await navigator.clipboard.writeText(link)
+    return true
+  } catch {
+    window.prompt('Copie o link:', link)
+    return false
+  }
+}
+
+/** Botões só com ícone: copiar o link e abrir em outra aba. */
+function BotoesLink({ caminho, nome }: { caminho: string; nome: string }) {
+  const link = `${location.origin}${caminho}`
   const [copiado, setCopiado] = useState(false)
+  const icone = 'btn text-sm leading-none w-8 h-7 p-0 flex items-center justify-center shrink-0'
+  return (
+    <>
+      <button type="button" className={icone} title={copiado ? 'Copiado!' : `Copiar link — ${nome}\n${link}`} aria-label={`Copiar link — ${nome}`}
+        onClick={() => void copiarLink(link).then((ok) => { if (ok) { setCopiado(true); setTimeout(() => setCopiado(false), 2000) } })}>
+        {copiado ? '✓' : '🔗'}
+      </button>
+      <a className={icone} href={caminho} target="_blank" rel="noreferrer" title={`Abrir em outra aba — ${nome}`} aria-label={`Abrir — ${nome}`}>↗</a>
+    </>
+  )
+}
+
+/** Alça para arrastar a coluna para outra posição. */
+function Alca({ arrastar }: { arrastar?: Arrastar }) {
+  if (!arrastar) return null
+  return (
+    <span draggable title="Arraste para mudar a coluna de lugar" aria-label="Mudar a coluna de lugar"
+      className="cursor-grab active:cursor-grabbing select-none text-court-muted hover:text-court-orange text-base leading-none px-0.5"
+      onDragStart={(ev) => { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', arrastar.coluna); arrastar.inicio() }}
+      onDragEnd={arrastar.fim}>⠿</span>
+  )
+}
+
+function Previa({ altura, arrastar, arrastando }: { altura: number; arrastar?: Arrastar; arrastando?: boolean }) {
+  const link = `${location.origin}/overlay`
   return (
     <div className="card space-y-2">
       <div className="flex items-center gap-2 flex-wrap">
+        <Alca arrastar={arrastar} />
         <span className="text-xs font-bold uppercase tracking-wider text-court-muted">Transmissão</span>
         <code className="text-[11px] bg-court-dark rounded px-1.5 py-0.5 select-all">{link}</code>
-        <button type="button" className="btn text-[11px] px-2 py-0.5" onClick={() => { void navigator.clipboard?.writeText(link); setCopiado(true); setTimeout(() => setCopiado(false), 1500) }}>{copiado ? 'Copiado' : 'Copiar'}</button>
-        <a className="btn text-[11px] px-2 py-0.5" href="/overlay" target="_blank" rel="noreferrer">Abrir ↗</a>
+        <BotoesLink caminho="/overlay" nome="Transmissão" />
       </div>
       {/* Quadriculado = transparente: é o que fica sem fundo no Prism */}
       <div className="relative rounded-lg overflow-hidden border border-court-dark-border mx-auto" style={{ aspectRatio: '16 / 9', width: `min(100%, ${Math.round(altura * 16 / 9)}px)`, background: 'repeating-conic-gradient(#2a3446 0% 25%, #1f2737 0% 50%) 50% / 24px 24px' }}>
-        <iframe src="/overlay" title="Prévia da transmissão" className="absolute inset-0 w-full h-full" style={{ border: 0, background: 'transparent', colorScheme: 'normal' }} />
+        <iframe src="/overlay" title="Prévia da transmissão" className="absolute inset-0 w-full h-full" style={{ border: 0, background: 'transparent', colorScheme: 'normal', pointerEvents: arrastando ? 'none' : undefined }} />
       </div>
       <p className="rotulo">No Prism: adicione uma fonte <b>Web</b> com o link acima, 1920 × 1080. O quadriculado da prévia é o que fica transparente.</p>
     </div>
@@ -36,32 +74,32 @@ const areaDoEndereco = (): Area | null => {
   return a === 'placar' || a === 'configuracoes' ? a : null
 }
 
-/** Botões "Copiar link" e "Abrir ↗" da página só desta área. */
-function LinkArea({ area }: { area: Area }) {
-  const link = `${location.origin}/${area}`
-  const [copiado, setCopiado] = useState(false)
-  const copiar = async () => {
-    try {
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(link)
-      else throw new Error('sem clipboard')
-    } catch {
-      // Fora de https (ex.: IP da rede) o navegador não deixa copiar: mostra o link para copiar à mão
-      window.prompt('Copie o link:', link)
-      return
-    }
-    setCopiado(true)
-    setTimeout(() => setCopiado(false), 2000)
-  }
+/** Cabeçalho de uma área: alça de arrastar, nome e os botões do link da página só desta área. */
+function LinkArea({ area, arrastar }: { area: Area; arrastar?: Arrastar }) {
   return (
     <div className="flex items-center gap-1.5 mb-2">
+      <Alca arrastar={arrastar} />
       <span className="text-xs font-bold uppercase tracking-wider text-court-muted mr-auto">{AREAS[area]}</span>
-      <button type="button" className="btn text-[11px] px-2 py-0.5" title={link} onClick={() => void copiar()}>{copiado ? '✓ Copiado' : '🔗 Copiar link'}</button>
-      <a className="btn text-[11px] px-2 py-0.5" href={`/${area}`} target="_blank" rel="noreferrer">Abrir ↗</a>
+      <BotoesLink caminho={`/${area}`} nome={AREAS[area]} />
     </div>
   )
 }
 
-/** Tamanhos das áreas (arrastando as divisórias), guardados neste navegador. */
+/** Colunas do painel no computador, na ordem que ele arrumar (arrastando pela alça ⠿). */
+type Coluna = 'placar' | 'meio' | 'configuracoes'
+interface Arrastar { coluna: Coluna; inicio: () => void; fim: () => void }
+const ORDEM_PADRAO: Coluna[] = ['placar', 'meio', 'configuracoes']
+const ORDEM_CHAVE = 'widget-ordem'
+const lerOrdem = (): Coluna[] => {
+  try {
+    const o = JSON.parse(localStorage.getItem(ORDEM_CHAVE) ?? 'null')
+    if (Array.isArray(o) && o.length === 3 && ORDEM_PADRAO.every((c) => o.includes(c))) return o
+  } catch { /* sem armazenamento */ }
+  return [...ORDEM_PADRAO]
+}
+
+/** Tamanhos das áreas (arrastando as divisórias), guardados neste navegador. esquerda = largura da coluna
+ *  do placar e direita = das configurações (nomes antigos, mantidos para não perder o que já estava salvo). */
 interface Tamanhos { esquerda: number; direita: number; previa: number }
 const TAM_PADRAO: Tamanhos = { esquerda: 370, direita: 390, previa: 300 }
 const TAM_CHAVE = 'widget-tamanhos'
@@ -116,6 +154,9 @@ function Painel({ sync }: { sync: Sync }) {
   const agora = useAgora(sync.desvio)
   const celular = useCelular()
   const [area] = useState(areaDoEndereco)
+  const [ordem, setOrdem] = useState<Coluna[]>(lerOrdem)
+  const [arrastando, setArrastando] = useState<Coluna | null>(null)
+  const [alvo, setAlvo] = useState<Coluna | null>(null)
   const [tam, setTam] = useState<Tamanhos>(lerTamanhos)
   const base = useRef<Tamanhos>(tam)
   // A aba também fica no endereço (#jogo, #chat, #aparencia): dá para salvar o atalho no celular já na aba certa
@@ -189,19 +230,57 @@ function Painel({ sync }: { sync: Sync }) {
   }
 
   const largura = window.innerWidth
+  const campoDe = (c: Coluna): keyof Tamanhos | null => (c === 'placar' ? 'esquerda' : c === 'configuracoes' ? 'direita' : null)
+  const arrastarDe = (c: Coluna): Arrastar => ({ coluna: c, inicio: () => setArrastando(c), fim: () => { setArrastando(null); setAlvo(null) } })
+  const soltarEm = (destino: Coluna) => {
+    if (!arrastando || arrastando === destino) return
+    const nova = [...ordem]
+    const de = nova.indexOf(arrastando), para = nova.indexOf(destino)
+    nova.splice(de, 1)
+    nova.splice(para, 0, arrastando)
+    setOrdem(nova)
+    try { localStorage.setItem(ORDEM_CHAVE, JSON.stringify(nova)) } catch { /* sem armazenamento */ }
+  }
+  const conteudo = (c: Coluna) => {
+    if (c === 'placar') return <><LinkArea area="placar" arrastar={arrastarDe(c)} />{jogo}</>
+    if (c === 'configuracoes') return <><LinkArea area="configuracoes" arrastar={arrastarDe(c)} />{aparencia}</>
+    return (
+      <>
+        <Previa altura={tam.previa} arrastar={arrastarDe(c)} arrastando={!!arrastando} />
+        <Divisoria direcao="linha" rotulo="Altura da prévia" onArrastar={(d) => arrastar('previa', d, 80, window.innerHeight - 260)} onSoltar={soltar} onOriginal={() => original('previa')} />
+        <div className="flex-1 min-h-0 flex flex-col">{chat}</div>
+      </>
+    )
+  }
+  const ROTULOS: Record<Coluna, string> = { placar: 'Lançamento do jogo', meio: 'Transmissão e YouTube', configuracoes: 'Configurações' }
   return (
     <div className="h-screen flex flex-col">
       {cabecalho}
       <main className="flex-1 min-h-0 flex p-3">
-        <section className="overflow-y-auto pr-1 shrink-0" style={{ width: tam.esquerda }} aria-label="Lançamento do jogo"><LinkArea area="placar" />{jogo}</section>
-        <Divisoria direcao="coluna" rotulo="Largura da coluna do jogo" onArrastar={(d) => arrastar('esquerda', d, 260, largura - tam.direita - 360)} onSoltar={soltar} onOriginal={() => original('esquerda')} />
-        <section className="min-h-0 min-w-0 flex-1 flex flex-col" aria-label="Transmissão e YouTube">
-          <Previa altura={tam.previa} />
-          <Divisoria direcao="linha" rotulo="Altura da prévia" onArrastar={(d) => arrastar('previa', d, 80, window.innerHeight - 260)} onSoltar={soltar} onOriginal={() => original('previa')} />
-          <div className="flex-1 min-h-0 flex flex-col">{chat}</div>
-        </section>
-        <Divisoria direcao="coluna" rotulo="Largura da coluna da aparência" onArrastar={(d) => arrastar('direita', -d, 260, largura - tam.esquerda - 360)} onSoltar={soltar} onOriginal={() => original('direita')} />
-        <section className="overflow-y-auto pr-1 space-y-3 shrink-0" style={{ width: tam.direita }} aria-label="Aparência"><LinkArea area="configuracoes" />{aparencia}</section>
+        {ordem.map((c, i) => {
+          const campo = campoDe(c)
+          const destacado = arrastando && alvo === c && arrastando !== c
+          const coluna = (
+            <section key={c} aria-label={ROTULOS[c]}
+              className={`rounded-xl transition-shadow ${campo ? 'overflow-y-auto pr-1 space-y-3 shrink-0' : 'min-h-0 min-w-0 flex-1 flex flex-col'} ${destacado ? 'ring-2 ring-court-orange' : ''} ${arrastando === c ? 'opacity-50' : ''}`}
+              style={campo ? { width: tam[campo] } : undefined}
+              onDragOver={(ev) => { if (!arrastando) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; if (alvo !== c) setAlvo(c) }}
+              onDrop={(ev) => { ev.preventDefault(); soltarEm(c); setArrastando(null); setAlvo(null) }}>
+              {conteudo(c)}
+            </section>
+          )
+          if (i === ordem.length - 1) return coluna
+          // A divisória muda a largura da coluna fixa ao lado (a do meio se ajusta sozinha)
+          const prox = ordem[i + 1]
+          const fixaEsq = campoDe(c)
+          const fixa = fixaEsq ?? campoDe(prox)!
+          const outra = fixa === 'esquerda' ? 'direita' : 'esquerda'
+          return [
+            coluna,
+            <Divisoria key={`div-${c}`} direcao="coluna" rotulo={`Largura da coluna ${fixa === 'esquerda' ? 'do placar' : 'das configurações'}`}
+              onArrastar={(d) => arrastar(fixa, fixaEsq ? d : -d, 260, largura - tam[outra] - 360)} onSoltar={soltar} onOriginal={() => original(fixa)} />,
+          ]
+        })}
       </main>
     </div>
   )

@@ -36,7 +36,7 @@ function EstiloPlacar({ e, acao, agora }: Props) {
   const base = dadosDoEstado(e, agora)
   const definirFontes = (f: Partial<PlacarFontes>) => acao({ t: 'definir', parte: 'estilo', valor: { fontes: { ...e.fontes, ...f } } })
   return (
-    <Secao titulo="Placar — modelo, cores e fontes" aberta>
+    <Secao titulo="Placar — modelo, cores e fontes">
       <div className="space-y-1.5">
         {PLACAR_MODELOS.map((m) => {
           const ativo = e.modelo === m.id
