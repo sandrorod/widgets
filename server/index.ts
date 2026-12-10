@@ -110,13 +110,20 @@ async function conectarYoutube(url: string): Promise<void> {
 
 wss.on('connection', (ws, req: import('node:http').IncomingMessage) => {
   const podeMexer = liberado(req.headers.cookie)
+  if (podeMexer && req.headers.host && !chaves.referer) {
+    const proto = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0] || 'http'
+    chaves.referer = `${proto}://${req.headers.host}/`
+  }
   enviar(ws, msgEstado())
   enviar(ws, { t: 'chat', reset: true, novas: chat })
   enviar(ws, { t: 'chaves', chaves: chaves.mascaradas() })
   ws.on('message', async (raw) => {
-    if (!podeMexer) return
     let m: any
     try { m = JSON.parse(String(raw)) } catch { return }
+    if (!podeMexer) {
+      enviar(ws, { t: 'erro', texto: 'Sem permissão para mexer: recarregue o painel e entre com a senha.' })
+      return
+    }
     try {
       if (m.t === 'acao') {
         const a = m.acao as Acao
@@ -141,8 +148,9 @@ wss.on('connection', (ws, req: import('node:http').IncomingMessage) => {
         estado = { ...estado, youtube: { ...estado.youtube, url: '', conectado: false, erro: null, destaque: null, fixado: null } }
         mudou()
       } else if (m.t === 'chave-add' && typeof m.chave === 'string') {
-        await chaves.adicionar(m.chave)
+        const aviso = await chaves.adicionar(m.chave)
         todos({ t: 'chaves', chaves: chaves.mascaradas() })
+        if (aviso) enviar(ws, { t: 'erro', texto: aviso })
       } else if (m.t === 'chave-del' && Number.isInteger(m.i)) {
         await chaves.remover(m.i)
         todos({ t: 'chaves', chaves: chaves.mascaradas() })

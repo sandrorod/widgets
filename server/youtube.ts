@@ -7,8 +7,22 @@ import { replaceYoutubeEmojiCodes } from '../src/lib/youtubeEmoji'
 
 export interface MensagemChat { id: string; author: string; avatar: string; text: string; publishedAt: string }
 
+/** Explica em português os erros mais comuns que o Google devolve para uma chave. */
+export function explicarErroChave(err: any): string {
+  const motivo = String(err?.errors?.[0]?.reason ?? err?.status ?? '')
+  const msg = String(err?.message ?? '')
+  if (/keyInvalid|API_KEY_INVALID/i.test(motivo + msg) || /API key not valid/i.test(msg)) return 'O Google diz que essa chave não existe ou foi apagada. Confira se copiou a chave inteira.'
+  if (/referer|referrer/i.test(msg)) return `A chave está restrita a sites (referenciadores HTTP) e o Google bloqueou o servidor do Widget. No Google Cloud › Credenciais, edite a chave e, em "Restrições de aplicativo", escolha "Nenhuma" (deixe só a restrição de API "YouTube Data API v3"). Detalhe: ${msg}`
+  if (/ip address|IP/i.test(msg) && /block|not authorized|restrict/i.test(msg)) return `A chave está restrita a endereços IP e o IP do servidor não está na lista. No Google Cloud › Credenciais, ajuste as restrições de aplicativo. Detalhe: ${msg}`
+  if (/accessNotConfigured|SERVICE_DISABLED|has not been used|is disabled/i.test(motivo + msg)) return 'A "YouTube Data API v3" não está ativada no projeto do Google Cloud dessa chave. Ative em APIs e serviços › Biblioteca › YouTube Data API v3.'
+  if (/API_KEY_SERVICE_BLOCKED|blocked/i.test(motivo + msg)) return `A chave não tem permissão para a YouTube Data API (restrição de API). No Google Cloud › Credenciais, inclua "YouTube Data API v3" nas APIs permitidas da chave. Detalhe: ${msg}`
+  return msg || 'O Google recusou a chave.'
+}
+
 export class Chaves {
   private lista: string[] = []
+  /** Endereço do painel, mandado como Referer nas chamadas ao Google (ajuda chaves restritas a sites). */
+  referer = ''
   constructor(private arquivo: string) {}
 
   async carregar(): Promise<void> {
@@ -29,11 +43,33 @@ export class Chaves {
     return this.lista.map((k) => `••••${k.slice(-4)}`)
   }
 
-  async adicionar(k: string): Promise<void> {
-    const key = k.trim()
-    if (!/^[A-Za-z0-9_-]{20,60}$/.test(key) || this.lista.includes(key)) throw new Error('Chave inválida ou já cadastrada.')
+  private cabecalhos(): Record<string, string> {
+    return this.referer ? { Referer: this.referer } : {}
+  }
+
+  /** Confere a chave no Google antes de guardar. Devolve um aviso quando ela vale mas está sem cota hoje. */
+  async adicionar(k: string): Promise<string | null> {
+    const texto = k.trim().replace(/^["'`]+|["'`]+$/g, '')
+    // Aceita a chave colada no meio de outro texto (ex.: "key=AIza…" ou um trecho de JSON)
+    const key = texto.match(/AIza[0-9A-Za-z_-]{35}/)?.[0] ?? texto
+    if (!/^[A-Za-z0-9_-]{30,60}$/.test(key)) throw new Error('Isso não parece uma chave da YouTube Data API. Ela começa com "AIza" e tem 39 caracteres (Google Cloud › APIs e serviços › Credenciais › Chaves de API).')
+    if (this.lista.includes(key)) throw new Error(`Essa chave (final ${key.slice(-4)}) já está cadastrada.`)
+    let aviso: string | null = null
+    let data: any
+    try {
+      const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=id&id=jNQXAC9IVRw&key=${encodeURIComponent(key)}`, { headers: this.cabecalhos(), signal: AbortSignal.timeout(15_000) })
+      data = await res.json()
+    } catch (e) {
+      throw new Error(`Não consegui falar com o Google para testar a chave (${e instanceof Error ? e.message : e}). Tente de novo.`)
+    }
+    if (data?.error) {
+      const motivo = String(data.error.errors?.[0]?.reason ?? '')
+      if (/quotaExceeded|dailyLimitExceeded|rateLimitExceeded/i.test(motivo)) aviso = `Chave final ${key.slice(-4)} adicionada, mas a cota dela de hoje já acabou: volta a funcionar amanhã.`
+      else throw new Error(explicarErroChave(data.error))
+    }
     this.lista.push(key)
     await this.salvar()
+    return aviso
   }
 
   async remover(i: number): Promise<void> {
@@ -46,18 +82,18 @@ export class Chaves {
     if (this.lista.length === 0) throw new Error('Nenhuma chave do YouTube cadastrada. Adicione uma em "Chaves do YouTube".')
     let motivo = ''
     for (const key of [...this.lista]) {
-      const res = await fetch(montar(key), { signal: AbortSignal.timeout(15_000) })
+      const res = await fetch(montar(key), { headers: this.cabecalhos(), signal: AbortSignal.timeout(15_000) })
       const data = (await res.json()) as any
       if (data.error?.code === 403) {
-        motivo = data.error.message
+        motivo = explicarErroChave(data.error)
         // Esta passou da cota: vai para o fim da fila
         this.lista = [...this.lista.filter((k) => k !== key), key]
         continue
       }
-      if (data.error) throw new Error(data.error.message)
+      if (data.error) throw new Error(data.error.code === 400 ? explicarErroChave(data.error) : data.error.message)
       return data
     }
-    throw new Error(`Todas as ${this.lista.length} chave(s) falharam (provavelmente a cota diária acabou). ${motivo}`)
+    throw new Error(`Todas as ${this.lista.length} chave(s) falharam. ${motivo}`)
   }
 }
 

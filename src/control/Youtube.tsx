@@ -1,6 +1,6 @@
 // Chat ao vivo do YouTube: conectar pelo link da live, clicar numa mensagem para mostrar na transmissão
 // (20 s) ou fixar (fica até desafixar), e a leitura por voz. Também as chaves da YouTube Data API.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Acao, Comentario, Estado } from '../shared/state'
 import type { MensagemChat, Sync } from '../shared/useSync'
 import { DEFAULT_TTS_RATE, DEFAULT_TTS_VOICE, findLucianaVoice, listPtVoices } from '../lib/ttsVoices'
@@ -17,6 +17,17 @@ const paraComentario = (m: MensagemChat): Comentario => ({ id: m.id, author: m.a
 
 export function Chaves({ sync }: { sync: Sync }) {
   const [nova, setNova] = useState('')
+  const [testando, setTestando] = useState(false)
+  const qtd = sync.chaves.length
+  // Chave aceita: a lista cresce → limpa o campo. Recusada: chega um erro → mantém o texto para corrigir.
+  const qtdAntes = useRef(qtd)
+  useEffect(() => {
+    if (qtd > qtdAntes.current && testando) { setNova(''); setTestando(false) }
+    qtdAntes.current = qtd
+  }, [qtd, testando])
+  useEffect(() => { if (sync.erro) setTestando(false) }, [sync.erro])
+  useEffect(() => { if (!testando) return; const t = setTimeout(() => setTestando(false), 20_000); return () => clearTimeout(t) }, [testando])
+  const adicionar = () => { sync.limparErro(); setTestando(true); sync.enviar({ t: 'chave-add', chave: nova.trim() }) }
   return (
     <Secao titulo={`Chaves do YouTube (${sync.chaves.length})`}>
       <p className="rotulo">A leitura do chat usa a YouTube Data API. Com mais de uma chave, quando a cota diária de uma acaba, passa para a próxima.</p>
@@ -27,9 +38,10 @@ export function Chaves({ sync }: { sync: Sync }) {
         </div>
       ))}
       <div className="flex gap-2">
-        <input className="campo font-mono" placeholder="Cole uma chave (AIza…)" value={nova} onChange={(e) => setNova(e.target.value)} />
-        <button type="button" className="btn btn-primary" disabled={!nova.trim()} onClick={() => { sync.enviar({ t: 'chave-add', chave: nova.trim() }); setNova('') }}>Adicionar</button>
+        <input className="campo font-mono" placeholder="Cole uma chave (AIza…)" value={nova} onChange={(e) => setNova(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && nova.trim() && !testando) adicionar() }} />
+        <button type="button" className="btn btn-primary whitespace-nowrap" disabled={!nova.trim() || testando} onClick={adicionar}>{testando ? 'Testando…' : 'Adicionar'}</button>
       </div>
+      {sync.erro && <p className="text-xs text-red-400">{sync.erro}</p>}
     </Secao>
   )
 }
