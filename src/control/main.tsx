@@ -188,7 +188,7 @@ function Painel({ sync }: { sync: Sync }) {
       )}
     </header>
   )
-  const jogo = <Jogo e={e} agora={agora} acao={sync.acao} podeDesfazer={sync.podeDesfazer} recolherContadores={area === 'placar'} />
+  const jogo = <Jogo e={e} agora={agora} acao={sync.acao} podeDesfazer={sync.podeDesfazer} compacto={area === 'placar'} online={sync.online} />
   const chat = <Youtube e={e} sync={sync} acao={sync.acao} agora={agora} />
   const aparencia = (
     <>
@@ -201,7 +201,10 @@ function Painel({ sync }: { sync: Sync }) {
   if (area) {
     return (
       <div className="h-[100dvh] flex flex-col">
-        {cabecalho}
+        {/* /placar sem cabeçalho (a bolinha vai para o relógio); só aparece se houver erro */}
+        {area === 'placar' ? sync.erro && (
+          <div className="text-xs text-red-400 flex items-center gap-2 px-3 py-1.5 border-b border-court-dark-border"><span className="truncate flex-1">{sync.erro}</span><button type="button" className="btn text-[11px] px-2 py-0.5" onClick={sync.limparErro}>OK</button></div>
+        ) : cabecalho}
         <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2 sm:p-3">
           <div className="max-w-[520px] mx-auto space-y-3">{area === 'placar' ? jogo : aparencia}</div>
         </main>

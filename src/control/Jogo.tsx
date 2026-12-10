@@ -20,8 +20,8 @@ function TimeCard({ e, lado, acao, atalhos, recolher = false }: { e: Estado; lad
   const t = e[lado]
   // Na página só do placar (/placar) faltas e tempos vêm recolhidos: um clique abre
   const [contadores, setContadores] = useState(!recolher)
-  // No link /placar os botões de pontos têm 85% menos margem interna (8px 10px → 1,2px 1,5px)
-  const pontosEstilo = recolher ? { padding: '1.2px 1.5px' } : undefined
+  // No link /placar os botões de pontos têm margem interna mínima (8px 10px → 0,6px 1,5px)
+  const pontosEstilo = recolher ? { padding: '0.6px 1.5px' } : undefined
   const parte = lado === 'casa' ? 'casaInfo' : 'visitanteInfo'
   const arquivo = useRef<HTMLInputElement>(null)
   const [enviando, setEnviando] = useState(false)
@@ -60,7 +60,8 @@ function TimeCard({ e, lado, acao, atalhos, recolher = false }: { e: Estado; lad
           {erro && <p className="text-[11px] text-red-400">{erro}</p>}
           <p className="rotulo">{lado === 'casa' ? 'Casa' : 'Visitante'}<span className="hidden sm:inline"> · teclas {atalhos}</span></p>
         </div>
-        <span className="text-5xl font-black tabular-nums">{t.pontos}</span>
+        {/* No link /placar os pontos são 30% menores (48px → 33,6px) */}
+        <span className="text-5xl font-black tabular-nums" style={recolher ? { fontSize: '33.6px', lineHeight: 1 } : undefined}>{t.pontos}</span>
       </div>
       <div className="grid grid-cols-4 gap-1">
         {[1, 2, 3].map((n) => <button key={n} type="button" className="btn btn-primary text-lg py-2" style={pontosEstilo} onClick={() => acao({ t: 'pontos', lado, n })}>+{n}</button>)}
@@ -83,7 +84,7 @@ function TimeCard({ e, lado, acao, atalhos, recolher = false }: { e: Estado; lad
   )
 }
 
-function Relogio({ e, agora, acao }: { e: Estado; agora: number; acao: (a: Acao) => void }) {
+function Relogio({ e, agora, acao, online }: { e: Estado; agora: number; acao: (a: Acao) => void; online?: boolean }) {
   const r = e.relogio
   const ms = restante(r, agora)
   // Dois cliques no relógio: popup com minutos e segundos (MM:SS); null = fechado
@@ -122,12 +123,18 @@ function Relogio({ e, agora, acao }: { e: Estado; agora: number; acao: (a: Acao)
         <label className="flex items-center gap-1.5 text-xs whitespace-nowrap">Cada período tem
           <input type="number" min={1} max={60} style={{ width: 56 }} className="campo" value={r.periodoMin} onChange={(ev) => acao({ t: 'definir', parte: 'relogioCfg', valor: { periodoMin: Number(ev.target.value) || 10 } })} /> min
         </label>
+        {/* No link /placar (sem cabeçalho) a bolinha da conexão fica aqui */}
+        {online !== undefined && (
+          <span className={`ml-auto inline-block w-2.5 h-2.5 rounded-full ${online ? 'bg-green-400' : 'bg-red-400'}`} role="status"
+            title={online ? 'Conectado' : 'Sem conexão — tentando de novo'} aria-label={online ? 'Conectado' : 'Sem conexão'} />
+        )}
       </div>
     </div>
   )
 }
 
-export default function Jogo({ e, agora, acao, podeDesfazer, recolherContadores = false }: { e: Estado; agora: number; acao: (a: Acao) => void; podeDesfazer: boolean; recolherContadores?: boolean }) {
+/** compacto = página só do placar (/placar): faltas/tempos recolhidos, botões e pontos menores, cards mais juntos e a bolinha da conexão no relógio. */
+export default function Jogo({ e, agora, acao, podeDesfazer, compacto = false, online }: { e: Estado; agora: number; acao: (a: Acao) => void; podeDesfazer: boolean; compacto?: boolean; online?: boolean }) {
   const [confirmarZerar, setConfirmarZerar] = useState(false)
 
   useEffect(() => {
@@ -149,10 +156,10 @@ export default function Jogo({ e, agora, acao, podeDesfazer, recolherContadores 
   }, [acao, e.relogio.rodando])
 
   return (
-    <div className="space-y-3">
-      <Relogio e={e} agora={agora} acao={acao} />
-      <TimeCard e={e} lado="casa" acao={acao} atalhos="Q W E" recolher={recolherContadores} />
-      <TimeCard e={e} lado="visitante" acao={acao} atalhos="I O P" recolher={recolherContadores} />
+    <div className={compacto ? 'space-y-[2.4px]' : 'space-y-3'}>
+      <Relogio e={e} agora={agora} acao={acao} online={compacto ? online : undefined} />
+      <TimeCard e={e} lado="casa" acao={acao} atalhos="Q W E" recolher={compacto} />
+      <TimeCard e={e} lado="visitante" acao={acao} atalhos="I O P" recolher={compacto} />
       <div className="card flex items-center gap-2 flex-wrap">
         <span className="rotulo">Período</span>
         <button type="button" className="btn w-8" onClick={() => acao({ t: 'periodo', n: -1 })} disabled={e.periodo <= 1}>−</button>
