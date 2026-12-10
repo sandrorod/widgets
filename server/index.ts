@@ -210,12 +210,15 @@ app.use('/envios', express.static(ENVIOS, { maxAge: '30d', immutable: true }))
 if (producao) {
   const dist = join(RAIZ, 'dist')
   app.get('/overlay', (_req, res) => res.sendFile(join(dist, 'overlay.html')))
+  // Páginas de uma área só do painel (link copiado no painel): o mesmo index.html, que lê o caminho
+  app.get(['/placar', '/configuracoes'], (_req, res) => res.sendFile(join(dist, 'index.html')))
   app.use(express.static(dist))
 } else {
   const { createServer: viteServer } = await import('vite')
   const vite = await viteServer({ root: RAIZ, server: { middlewareMode: true, hmr: { server: http } }, appType: 'mpa' })
   app.use((req, _res, next) => {
     if (req.url === '/overlay' || req.url.startsWith('/overlay?')) req.url = req.url.replace('/overlay', '/overlay.html')
+    else if (/^\/(placar|configuracoes)(\?|$)/.test(req.url)) req.url = req.url.replace(/^\/(placar|configuracoes)/, '/')
     next()
   })
   app.use(vite.middlewares)

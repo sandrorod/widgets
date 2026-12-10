@@ -28,6 +28,39 @@ function Previa({ altura }: { altura: number }) {
   )
 }
 
+/** Áreas do painel que abrem sozinhas num endereço próprio (para copiar o link e abrir em outro aparelho). */
+type Area = 'placar' | 'configuracoes'
+const AREAS: Record<Area, string> = { placar: 'Lançamento do placar', configuracoes: 'Configurações' }
+const areaDoEndereco = (): Area | null => {
+  const a = location.pathname.replace(/^\/+|\/+$/g, '')
+  return a === 'placar' || a === 'configuracoes' ? a : null
+}
+
+/** Botões "Copiar link" e "Abrir ↗" da página só desta área. */
+function LinkArea({ area }: { area: Area }) {
+  const link = `${location.origin}/${area}`
+  const [copiado, setCopiado] = useState(false)
+  const copiar = async () => {
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(link)
+      else throw new Error('sem clipboard')
+    } catch {
+      // Fora de https (ex.: IP da rede) o navegador não deixa copiar: mostra o link para copiar à mão
+      window.prompt('Copie o link:', link)
+      return
+    }
+    setCopiado(true)
+    setTimeout(() => setCopiado(false), 2000)
+  }
+  return (
+    <div className="flex items-center gap-1.5 mb-2">
+      <span className="text-xs font-bold uppercase tracking-wider text-court-muted mr-auto">{AREAS[area]}</span>
+      <button type="button" className="btn text-[11px] px-2 py-0.5" title={link} onClick={() => void copiar()}>{copiado ? '✓ Copiado' : '🔗 Copiar link'}</button>
+      <a className="btn text-[11px] px-2 py-0.5" href={`/${area}`} target="_blank" rel="noreferrer">Abrir ↗</a>
+    </div>
+  )
+}
+
 /** Tamanhos das áreas (arrastando as divisórias), guardados neste navegador. */
 interface Tamanhos { esquerda: number; direita: number; previa: number }
 const TAM_PADRAO: Tamanhos = { esquerda: 370, direita: 390, previa: 300 }
@@ -82,6 +115,7 @@ const ABAS: { id: Aba; label: string; icone: string }[] = [
 function Painel({ sync }: { sync: Sync }) {
   const agora = useAgora(sync.desvio)
   const celular = useCelular()
+  const [area] = useState(areaDoEndereco)
   const [tam, setTam] = useState<Tamanhos>(lerTamanhos)
   const base = useRef<Tamanhos>(tam)
   // A aba também fica no endereço (#jogo, #chat, #aparencia): dá para salvar o atalho no celular já na aba certa
@@ -105,7 +139,7 @@ function Painel({ sync }: { sync: Sync }) {
 
   const cabecalho = (
     <header className="flex items-center gap-3 px-4 py-2 border-b border-court-dark-border">
-      <h1 className="font-black tracking-wide">WIDGET</h1>
+      <h1 className="font-black tracking-wide">WIDGET{area && <span className="text-court-muted font-bold"> · {AREAS[area]}</span>}</h1>
       <span className={`text-[11px] ${sync.online ? 'text-green-400' : 'text-red-400'}`}>● {sync.online ? 'conectado' : 'sem conexão — tentando de novo'}</span>
       {sync.erro && (
         <span className="ml-auto text-xs text-red-400 flex items-center gap-2 min-w-0"><span className="truncate">{sync.erro}</span><button type="button" className="btn text-[11px] px-2 py-0.5" onClick={sync.limparErro}>OK</button></span>
@@ -121,14 +155,26 @@ function Painel({ sync }: { sync: Sync }) {
     </>
   )
 
+  // Página de uma área só (/placar ou /configuracoes)
+  if (area) {
+    return (
+      <div className="h-[100dvh] flex flex-col">
+        {cabecalho}
+        <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2 sm:p-3">
+          <div className="max-w-[520px] mx-auto space-y-3">{area === 'placar' ? jogo : aparencia}</div>
+        </main>
+      </div>
+    )
+  }
+
   if (celular) {
     return (
       <div className="h-[100dvh] flex flex-col">
         {cabecalho}
         <main className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden p-2">
-          {aba === 'jogo' && jogo}
+          {aba === 'jogo' && <><LinkArea area="placar" />{jogo}</>}
           {aba === 'chat' && <div className="h-full flex flex-col">{chat}</div>}
-          {aba === 'aparencia' && <div className="space-y-3">{aparencia}</div>}
+          {aba === 'aparencia' && <div className="space-y-3"><LinkArea area="configuracoes" />{aparencia}</div>}
         </main>
         <nav className="grid grid-cols-3 border-t border-court-dark-border bg-court-dark-card" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
           {ABAS.map((a) => (
@@ -147,7 +193,7 @@ function Painel({ sync }: { sync: Sync }) {
     <div className="h-screen flex flex-col">
       {cabecalho}
       <main className="flex-1 min-h-0 flex p-3">
-        <section className="overflow-y-auto pr-1 shrink-0" style={{ width: tam.esquerda }} aria-label="Lançamento do jogo">{jogo}</section>
+        <section className="overflow-y-auto pr-1 shrink-0" style={{ width: tam.esquerda }} aria-label="Lançamento do jogo"><LinkArea area="placar" />{jogo}</section>
         <Divisoria direcao="coluna" rotulo="Largura da coluna do jogo" onArrastar={(d) => arrastar('esquerda', d, 260, largura - tam.direita - 360)} onSoltar={soltar} onOriginal={() => original('esquerda')} />
         <section className="min-h-0 min-w-0 flex-1 flex flex-col" aria-label="Transmissão e YouTube">
           <Previa altura={tam.previa} />
@@ -155,7 +201,7 @@ function Painel({ sync }: { sync: Sync }) {
           <div className="flex-1 min-h-0 flex flex-col">{chat}</div>
         </section>
         <Divisoria direcao="coluna" rotulo="Largura da coluna da aparência" onArrastar={(d) => arrastar('direita', -d, 260, largura - tam.esquerda - 360)} onSoltar={soltar} onOriginal={() => original('direita')} />
-        <section className="overflow-y-auto pr-1 space-y-3 shrink-0" style={{ width: tam.direita }} aria-label="Aparência">{aparencia}</section>
+        <section className="overflow-y-auto pr-1 space-y-3 shrink-0" style={{ width: tam.direita }} aria-label="Aparência"><LinkArea area="configuracoes" />{aparencia}</section>
       </main>
     </div>
   )
