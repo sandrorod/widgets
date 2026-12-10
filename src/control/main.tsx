@@ -180,7 +180,7 @@ function Painel({ sync }: { sync: Sync }) {
 
   const cabecalho = (
     <header className="flex items-center gap-3 px-4 py-2 border-b border-court-dark-border">
-      <h1 className="font-black tracking-wide">WIDGET{area && <span className="text-court-muted font-bold"> · {AREAS[area]}</span>}</h1>
+      <h1 className="font-black tracking-wide">WIDGET{area === 'configuracoes' && <span className="text-court-muted font-bold"> · {AREAS[area]}</span>}</h1>
       <span className={`inline-block w-2.5 h-2.5 rounded-full ${sync.online ? 'bg-green-400' : 'bg-red-400'}`} role="status"
         title={sync.online ? 'Conectado' : 'Sem conexão — tentando de novo'} aria-label={sync.online ? 'Conectado' : 'Sem conexão'} />
       {sync.erro && (
@@ -188,7 +188,7 @@ function Painel({ sync }: { sync: Sync }) {
       )}
     </header>
   )
-  const jogo = <Jogo e={e} agora={agora} acao={sync.acao} podeDesfazer={sync.podeDesfazer} />
+  const jogo = <Jogo e={e} agora={agora} acao={sync.acao} podeDesfazer={sync.podeDesfazer} recolherContadores={area === 'placar'} />
   const chat = <Youtube e={e} sync={sync} acao={sync.acao} agora={agora} />
   const aparencia = (
     <>

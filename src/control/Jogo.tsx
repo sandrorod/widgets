@@ -16,8 +16,10 @@ function Contador({ rotulo, valor, max, onMais, onMenos }: { rotulo: string; val
   )
 }
 
-function TimeCard({ e, lado, acao, atalhos }: { e: Estado; lado: Lado; acao: (a: Acao) => void; atalhos: string }) {
+function TimeCard({ e, lado, acao, atalhos, recolher = false }: { e: Estado; lado: Lado; acao: (a: Acao) => void; atalhos: string; recolher?: boolean }) {
   const t = e[lado]
+  // Na página só do placar (/placar) faltas e tempos vêm recolhidos: um clique abre
+  const [contadores, setContadores] = useState(!recolher)
   const parte = lado === 'casa' ? 'casaInfo' : 'visitanteInfo'
   const arquivo = useRef<HTMLInputElement>(null)
   const [enviando, setEnviando] = useState(false)
@@ -62,10 +64,19 @@ function TimeCard({ e, lado, acao, atalhos }: { e: Estado; lado: Lado; acao: (a:
         {[1, 2, 3].map((n) => <button key={n} type="button" className="btn btn-primary text-lg py-2" onClick={() => acao({ t: 'pontos', lado, n })}>+{n}</button>)}
         <button type="button" className="btn text-lg py-2" onClick={() => acao({ t: 'pontos', lado, n: -1 })} disabled={t.pontos <= 0}>−1</button>
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
+      {!contadores ? (
+        <button type="button" className="w-full flex items-center gap-3 text-xs text-court-muted hover:text-court-light" aria-expanded={false} onClick={() => setContadores(true)}>
+          <span>Faltas <b className="text-court-light tabular-nums">{t.faltas}</b></span>
+          <span>Tempos <b className="text-court-light tabular-nums">{t.tempos}</b></span>
+          <span className="ml-auto">▾</span>
+        </button>
+      ) : (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <Contador rotulo="Faltas" valor={t.faltas} max={5} onMais={() => acao({ t: 'faltas', lado, n: 1 })} onMenos={() => acao({ t: 'faltas', lado, n: -1 })} />
         <Contador rotulo="Tempos" valor={t.tempos} max={5} onMais={() => acao({ t: 'tempos', lado, n: 1 })} onMenos={() => acao({ t: 'tempos', lado, n: -1 })} />
+        {recolher && <button type="button" className="ml-auto text-xs text-court-muted hover:text-court-light px-1" aria-expanded title="Recolher faltas e tempos" onClick={() => setContadores(false)}>▴</button>}
       </div>
+      )}
     </div>
   )
 }
@@ -110,12 +121,11 @@ function Relogio({ e, agora, acao }: { e: Estado; agora: number; acao: (a: Acao)
           <input type="number" min={1} max={60} style={{ width: 56 }} className="campo" value={r.periodoMin} onChange={(ev) => acao({ t: 'definir', parte: 'relogioCfg', valor: { periodoMin: Number(ev.target.value) || 10 } })} /> min
         </label>
       </div>
-      {!r.mostrar && <p className="rotulo">Desligado: no modelo Padrão aparece o logo do canal no lugar do relógio.</p>}
     </div>
   )
 }
 
-export default function Jogo({ e, agora, acao, podeDesfazer }: { e: Estado; agora: number; acao: (a: Acao) => void; podeDesfazer: boolean }) {
+export default function Jogo({ e, agora, acao, podeDesfazer, recolherContadores = false }: { e: Estado; agora: number; acao: (a: Acao) => void; podeDesfazer: boolean; recolherContadores?: boolean }) {
   const [confirmarZerar, setConfirmarZerar] = useState(false)
 
   useEffect(() => {
@@ -139,8 +149,8 @@ export default function Jogo({ e, agora, acao, podeDesfazer }: { e: Estado; agor
   return (
     <div className="space-y-3">
       <Relogio e={e} agora={agora} acao={acao} />
-      <TimeCard e={e} lado="casa" acao={acao} atalhos="Q W E" />
-      <TimeCard e={e} lado="visitante" acao={acao} atalhos="I O P" />
+      <TimeCard e={e} lado="casa" acao={acao} atalhos="Q W E" recolher={recolherContadores} />
+      <TimeCard e={e} lado="visitante" acao={acao} atalhos="I O P" recolher={recolherContadores} />
       <div className="card flex items-center gap-2 flex-wrap">
         <span className="rotulo">Período</span>
         <button type="button" className="btn w-8" onClick={() => acao({ t: 'periodo', n: -1 })} disabled={e.periodo <= 1}>−</button>
