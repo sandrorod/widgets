@@ -19,6 +19,18 @@ export function explicarErroChave(err: any): string {
   return msg || 'O Google recusou a chave.'
 }
 
+/** Diz o que foi colado no lugar da chave, sem repetir o texto inteiro. */
+function descreverTextoInvalido(t: string): string {
+  const base = 'Isso não é uma chave de API do YouTube. A chave certa começa com "AIza" e tem 39 letras e números (Google Cloud › APIs e serviços › Credenciais › Chaves de API › Mostrar chave).'
+  const recebido = `Recebi ${t.length} caracteres começando com "${t.slice(0, 6)}".`
+  if (/[•*…]/.test(t)) return `${base} O texto colado está mascarado (tem • ou *): copie a chave completa no Google Cloud, não a versão cortada que aparece em outro painel. ${recebido}`
+  if (/apps\.googleusercontent\.com/.test(t)) return `${base} O texto colado é um ID de cliente OAuth, não uma chave de API. ${recebido}`
+  if (/^GOCSPX-/.test(t)) return `${base} O texto colado é a chave secreta de um cliente OAuth, não uma chave de API. ${recebido}`
+  if (/^AIza/.test(t)) return `${base} Começa certo, mas tem ${t.length} caracteres em vez de 39: parece que a cópia pegou só um pedaço ou um caractere a mais.`
+  const estranhos = [...new Set(t.replace(/[A-Za-z0-9_-]/g, ''))].slice(0, 5).join(' ')
+  return `${base} ${recebido}${estranhos ? ` Tem caracteres que não existem numa chave: ${estranhos}` : ''}`
+}
+
 export class Chaves {
   private lista: string[] = []
   /** Endereço do painel, mandado como Referer nas chamadas ao Google (ajuda chaves restritas a sites). */
@@ -49,10 +61,11 @@ export class Chaves {
 
   /** Confere a chave no Google antes de guardar. Devolve um aviso quando ela vale mas está sem cota hoje. */
   async adicionar(k: string): Promise<string | null> {
-    const texto = k.trim().replace(/^["'`]+|["'`]+$/g, '')
+    // Tira espaços, quebras de linha e caracteres invisíveis (comuns ao copiar pelo celular) e aspas em volta
+    const texto = k.replace(/[\s\u200B-\u200D\u2060\uFEFF\u00AD]+/g, '').replace(/^["'`]+|["'`]+$/g, '')
     // Aceita a chave colada no meio de outro texto (ex.: "key=AIza…" ou um trecho de JSON)
     const key = texto.match(/AIza[0-9A-Za-z_-]{35}/)?.[0] ?? texto
-    if (!/^[A-Za-z0-9_-]{30,60}$/.test(key)) throw new Error('Isso não parece uma chave da YouTube Data API. Ela começa com "AIza" e tem 39 caracteres (Google Cloud › APIs e serviços › Credenciais › Chaves de API).')
+    if (!/^[A-Za-z0-9_-]{30,60}$/.test(key)) throw new Error(descreverTextoInvalido(texto))
     if (this.lista.includes(key)) throw new Error(`Essa chave (final ${key.slice(-4)}) já está cadastrada.`)
     let aviso: string | null = null
     let data: any
