@@ -182,6 +182,14 @@ app.use((req, res, next) => {
   const aberto = req.path === '/overlay' || req.path === '/overlay.html' || req.path.startsWith('/assets/') || req.path.startsWith('/envios/') || /\.(png|jpe?g|webp|svg|gif|ico|woff2?)$/i.test(req.path)
   if (aberto && req.method === 'GET') return next()
   if (liberado(req.headers.cookie)) return next()
+  // Link com a chave (botões 🔗/↗ do /placar e /configuracoes): entra sem digitar a senha — ex.: dentro do
+  // Estúdio ao Vivo ou de outro app, que não mostram a janela de senha do navegador. A chave vira o cookie.
+  const chave = typeof req.query.chave === 'string' ? req.query.chave : ''
+  if (chave && igual(chave, tokenPainel)) {
+    const seguro = req.secure || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
+    res.setHeader('Set-Cookie', `${COOKIE}=${tokenPainel}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${seguro}`)
+    return next()
+  }
   const [tipo, valor] = (req.headers.authorization ?? '').split(' ')
   const senha = tipo === 'Basic' && valor ? Buffer.from(valor, 'base64').toString().split(':').slice(1).join(':') : ''
   if (senha && igual(senha, SENHA)) {
@@ -192,6 +200,9 @@ app.use((req, res, next) => {
   res.setHeader('WWW-Authenticate', 'Basic realm="Widget - painel", charset="UTF-8"')
   res.status(401).send('Senha do painel necessária.')
 })
+
+// Chave dos links do /placar e /configuracoes (só quem já entrou no painel consegue ler)
+app.get('/api/chave-link', (_req, res) => res.json({ chave: tokenPainel }))
 
 // Imagens enviadas pelo painel (logos dos times e do canal)
 const TIPOS: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/gif': 'gif' }

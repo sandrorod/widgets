@@ -20,9 +20,22 @@ async function copiarLink(link: string): Promise<boolean> {
   }
 }
 
-/** Botões só com ícone: copiar o link e abrir em outra aba. */
-function BotoesLink({ caminho, nome }: { caminho: string; nome: string }) {
-  const link = `${location.origin}${caminho}`
+/** Chave que vai nos links do /placar e /configuracoes: abre sem pedir a senha (vazia quando o painel não tem senha). */
+let chaveLink: Promise<string> | null = null
+function useChaveLink(): string {
+  const [chave, setChave] = useState('')
+  useEffect(() => {
+    chaveLink ??= fetch('/api/chave-link').then((r) => (r.ok ? r.json() : { chave: '' })).then((d: { chave?: string }) => d.chave ?? '', () => '')
+    void chaveLink.then(setChave)
+  }, [])
+  return chave
+}
+
+/** Botões só com ícone: copiar o link e abrir em outra aba. Com `chave`, o link entra sem pedir a senha. */
+function BotoesLink({ caminho, nome, comChave = false }: { caminho: string; nome: string; comChave?: boolean }) {
+  const chave = useChaveLink()
+  const destino = comChave && chave ? `${caminho}?chave=${chave}` : caminho
+  const link = `${location.origin}${destino}`
   const [copiado, setCopiado] = useState(false)
   const icone = 'btn text-sm leading-none w-8 h-7 p-0 flex items-center justify-center shrink-0'
   return (
@@ -31,7 +44,7 @@ function BotoesLink({ caminho, nome }: { caminho: string; nome: string }) {
         onClick={() => void copiarLink(link).then((ok) => { if (ok) { setCopiado(true); setTimeout(() => setCopiado(false), 2000) } })}>
         {copiado ? '✓' : '🔗'}
       </button>
-      <a className={icone} href={caminho} target="_blank" rel="noreferrer" title={`Abrir em outra aba — ${nome}`} aria-label={`Abrir — ${nome}`}>↗</a>
+      <a className={icone} href={destino} target="_blank" rel="noreferrer" title={`Abrir em outra aba — ${nome}`} aria-label={`Abrir — ${nome}`}>↗</a>
     </>
   )
 }
@@ -80,7 +93,7 @@ function LinkArea({ area, arrastar }: { area: Area; arrastar?: Arrastar }) {
     <div className="flex items-center gap-1.5 mb-2">
       <Alca arrastar={arrastar} />
       <span className="text-xs font-bold uppercase tracking-wider text-court-muted mr-auto">{AREAS[area]}</span>
-      <BotoesLink caminho={`/${area}`} nome={AREAS[area]} />
+      <BotoesLink caminho={`/${area}`} nome={AREAS[area]} comChave />
     </div>
   )
 }
