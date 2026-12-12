@@ -175,34 +175,67 @@ http.on('upgrade', (req, socket, head) => {
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
 })
 
-// Senha do painel: pede usuário/senha do navegador (qualquer usuário) e grava um cookie para o WebSocket.
-// Ficam abertos só a página da transmissão e o que ela carrega (scripts, imagens, logos enviados).
+// Login do painel: tela própria com usuário e senha (a janela de senha do navegador não aparece dentro de apps como
+// o Estúdio ao Vivo). Entrou: grava um cookie, que também libera o WebSocket. Ficam abertos só a página da
+// transmissão e o que ela carrega (scripts, imagens, logos enviados).
+/** Com PAINEL_USUARIO definido, o usuário também precisa bater; sem ele, vale qualquer usuário. */
+const USUARIO = process.env.PAINEL_USUARIO ?? ''
+const escapar = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+/** Volta só para um caminho do próprio site (nada de mandar para outro endereço depois do login). */
+const destinoSeguro = (v: unknown) => (typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/entrar') ? v : '/')
+function telaLogin(volta: string, erro = ''): string {
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Widget · Entrar</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0f17;color:#e5e7eb;font:15px system-ui,-apple-system,sans-serif}
+form{width:min(340px,90vw);background:#141a26;border:1px solid #263042;border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:12px}
+h1{margin:0 0 4px;font-size:18px}label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#9ca3af}
+input{background:#0b0f17;border:1px solid #263042;border-radius:8px;padding:10px 12px;color:#e5e7eb;font-size:15px}input:focus{outline:none;border-color:#f97316}
+button{margin-top:4px;background:#f97316;color:#111;border:0;border-radius:8px;padding:11px;font-weight:700;font-size:15px;cursor:pointer}
+.erro{background:#3b1414;border:1px solid #7f1d1d;color:#fca5a5;border-radius:8px;padding:8px 10px;font-size:13px}
+</style></head><body>
+<form method="post" action="/entrar">
+<h1>Widget · Entrar</h1>
+${erro ? `<div class="erro" role="alert">${escapar(erro)}</div>` : ''}
+<label>Usuário<input name="usuario" autocomplete="username" required autofocus></label>
+<label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+<input type="hidden" name="volta" value="${escapar(volta)}">
+<button type="submit">Entrar</button>
+</form></body></html>`
+}
+const gravarCookie = (req: express.Request, res: express.Response) => {
+  const seguro = req.secure || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
+  res.setHeader('Set-Cookie', `${COOKIE}=${tokenPainel}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${seguro}`)
+}
+app.post('/entrar', express.urlencoded({ extended: false, limit: '10kb' }), (req, res) => {
+  const { usuario = '', senha = '', volta } = (req.body ?? {}) as Record<string, string>
+  const destino = destinoSeguro(volta)
+  if (!SENHA) return res.redirect(303, destino)
+  const usuarioOk = !USUARIO || igual(String(usuario).trim(), USUARIO)
+  if (senha && igual(String(senha), SENHA) && usuarioOk) {
+    gravarCookie(req, res)
+    return res.redirect(303, destino)
+  }
+  res.status(401).type('html').send(telaLogin(destino, 'Usuário ou senha incorretos.'))
+})
 app.use((req, res, next) => {
   if (!SENHA) return next()
   const aberto = req.path === '/overlay' || req.path === '/overlay.html' || req.path.startsWith('/assets/') || req.path.startsWith('/envios/') || /\.(png|jpe?g|webp|svg|gif|ico|woff2?)$/i.test(req.path)
   if (aberto && req.method === 'GET') return next()
   if (liberado(req.headers.cookie)) return next()
-  // Link com a chave (botões 🔗/↗ do /placar e /configuracoes): entra sem digitar a senha — ex.: dentro do
-  // Estúdio ao Vivo ou de outro app, que não mostram a janela de senha do navegador. A chave vira o cookie.
-  const chave = typeof req.query.chave === 'string' ? req.query.chave : ''
-  if (chave && igual(chave, tokenPainel)) {
-    const seguro = req.secure || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
-    res.setHeader('Set-Cookie', `${COOKIE}=${tokenPainel}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${seguro}`)
-    return next()
-  }
+  // Quem já usava usuário/senha do navegador (ex.: um atalho com eles no endereço) continua entrando.
   const [tipo, valor] = (req.headers.authorization ?? '').split(' ')
-  const senha = tipo === 'Basic' && valor ? Buffer.from(valor, 'base64').toString().split(':').slice(1).join(':') : ''
-  if (senha && igual(senha, SENHA)) {
-    const seguro = req.secure || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
-    res.setHeader('Set-Cookie', `${COOKIE}=${tokenPainel}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${seguro}`)
+  const [u, ...resto] = tipo === 'Basic' && valor ? Buffer.from(valor, 'base64').toString().split(':') : ['']
+  const senha = resto.join(':')
+  if (senha && igual(senha, SENHA) && (!USUARIO || igual(u, USUARIO))) {
+    gravarCookie(req, res)
     return next()
   }
-  res.setHeader('WWW-Authenticate', 'Basic realm="Widget - painel", charset="UTF-8"')
-  res.status(401).send('Senha do painel necessária.')
+  if (req.method === 'GET' && !req.path.startsWith('/api/')) {
+    res.status(401).type('html').send(telaLogin(destinoSeguro(req.originalUrl)))
+    return
+  }
+  res.status(401).json({ erro: 'Entre no painel com usuário e senha.' })
 })
-
-// Chave dos links do /placar e /configuracoes (só quem já entrou no painel consegue ler)
-app.get('/api/chave-link', (_req, res) => res.json({ chave: tokenPainel }))
 
 // Imagens enviadas pelo painel (logos dos times e do canal)
 const TIPOS: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/gif': 'gif' }

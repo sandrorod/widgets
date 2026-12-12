@@ -45,7 +45,7 @@ Tudo fica em `data/` (fora do git): o estado do jogo e da aparência (`state.jso
 ## No EasyPanel
 
 1. Novo serviço **App** chamado `widget`, origem GitHub `sandrorod/widgets`, branch `main`, build pelo **Dockerfile**.
-2. Variável de ambiente `PAINEL_SENHA` = a senha do painel (o navegador pede usuário e senha; o usuário pode ser qualquer um).
+2. Variáveis de ambiente `PAINEL_SENHA` = a senha do painel e `PAINEL_USUARIO` = o usuário (opcional; sem ele, qualquer usuário serve). O painel abre uma tela de login com usuário e senha, que funciona também dentro do Estúdio ao Vivo.
 3. Volume (Mount) em `/app/data`: guarda o placar, as chaves do YouTube e os logos enviados entre um deploy e outro.
 4. Domínio apontando para a porta **3000**.
 
